@@ -35,18 +35,7 @@
     {
       "distro_name": "Ubuntu",
       "user": null,
-      "projects": [
-        {
-          "paths": [
-            "/home/arkam"
-          ]
-        },
-        {
-          "paths": [
-            "/home/arkam/projects/bitbend"
-          ]
-        }
-      ]
+      "projects": []
     }
   ],
   "auto_update": false,
