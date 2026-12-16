@@ -1,9 +1,5 @@
 #:schema https://docs.jj-vcs.dev/latest/config-schema.json
 
-[user]
-name = "allhingeslost"
-email = "arkamdev@gmail.com"
-
 [ui]
 pager = "delta"
 diff-formatter = ":git"
