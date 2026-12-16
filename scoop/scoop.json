@@ -3,37 +3,37 @@
         {
             "Name": "main",
             "Source": "https://github.com/ScoopInstaller/Main",
-            "Updated": "2026-12-13T10:00:07+05:30",
-            "Manifests": 1746
+            "Updated": "2026-12-16T06:12:43+05:30",
+            "Manifests": 1756
         },
         {
             "Name": "extras",
             "Source": "https://github.com/ScoopInstaller/Extras",
-            "Updated": "2026-12-13T10:00:03+05:30",
+            "Updated": "2026-12-16T06:13:33+05:30",
             "Manifests": 2483
         },
         {
             "Name": "versions",
             "Source": "https://github.com/ScoopInstaller/Versions",
-            "Updated": "2026-12-13T01:20:58+05:30",
+            "Updated": "2026-12-16T01:12:37+05:30",
             "Manifests": 651
         },
         {
             "Name": "nonportable",
             "Source": "https://github.com/ScoopInstaller/Nonportable",
-            "Updated": "2026-12-12T07:09:22+05:30",
+            "Updated": "2026-12-16T01:10:12+05:30",
             "Manifests": 135
         },
         {
             "Name": "java",
             "Source": "https://github.com/ScoopInstaller/Java",
-            "Updated": "2026-12-12T11:23:50+05:30",
+            "Updated": "2026-12-15T10:41:48+05:30",
             "Manifests": 338
         },
         {
             "Name": "games",
             "Source": "https://github.com/Calinou/scoop-games",
-            "Updated": "2026-12-13T01:13:59+05:30",
+            "Updated": "2026-12-16T01:06:20+05:30",
             "Manifests": 430
         }
     ],
@@ -246,6 +246,13 @@
             "Version": "5.3.1",
             "Source": "extras",
             "Updated": "2026-11-25T04:54:41.2088276+05:30",
+            "Info": ""
+        },
+        {
+            "Name": "raddebugger-alpha",
+            "Version": "0.9.29-alpha",
+            "Source": "versions",
+            "Updated": "2026-12-16T08:32:29.9522719+05:30",
             "Info": ""
         },
         {
