@@ -1,9 +1,0 @@
-{
-	"themed_title_bar": true,
-	"theme": "One.sublime-theme",
-	"ignored_packages":
-	[
-		"Vintage",
-	],
-	"index_files": true,
-}

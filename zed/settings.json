@@ -1,0 +1,84 @@
+// Zed settings
+//
+// For information on how to configure Zed, see the Zed
+// documentation: https://zed.dev/docs/configuring-zed
+//
+// To see all of Zed's default settings without changing your
+// custom settings, run zed: open default settings from the
+// command palette (cmd-shift-p / ctrl-shift-p)
+{
+  "use_podman": true,
+  "disable_ai": true,
+  "terminal": {
+    "cursor_shape": "bar"
+  },
+  "show_edit_predictions": false,
+  "copilot": {},
+  "project_panel": {
+    "dock": "left"
+  },
+  "outline_panel": {
+    "dock": "left"
+  },
+  "collaboration_panel": {
+    "dock": "left"
+  },
+  "git_panel": {
+    "dock": "left"
+  },
+  "colorize_brackets": true,
+  "file_scan_exclusions": [],
+  "session": {
+    "trust_all_worktrees": true,
+  },
+  "wsl_connections": [
+    {
+      "distro_name": "Ubuntu",
+      "user": null,
+      "projects": [
+        {
+          "paths": [
+            "/home/arkam"
+          ]
+        },
+        {
+          "paths": [
+            "/home/arkam/projects/bitbend"
+          ]
+        }
+      ]
+    }
+  ],
+  "auto_update": false,
+  "auto_install_extensions": {
+    "material-icon-theme": true,
+    "one-dark-pro": true,
+    "svelte": true,
+    "html": true,
+    "sql": true,
+    "toml": true,
+  },
+  "auto_update_extensions": {
+    "material-icon-theme": true,
+    "one-dark-pro": true,
+    "svelte": true,
+    "html": true,
+    "sql": true,
+    "toml": true,
+  },
+  "autosave": {
+    "after_delay": {
+      "milliseconds": 1000,
+    },
+  },
+  "icon_theme": "Material Icon Theme",
+  "ui_font_family": "JetBrainsMono Nerd Font Mono",
+  "ui_font_size": 14,
+  "buffer_font_family": "JetBrainsMono Nerd Font Mono",
+  "buffer_font_size": 14,
+  "theme": {
+    "mode": "dark",
+    "light": "One Light",
+    "dark": "One Dark Pro",
+  },
+}
