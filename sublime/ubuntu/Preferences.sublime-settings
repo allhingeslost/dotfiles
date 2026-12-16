@@ -1,0 +1,10 @@
+{
+	"gtk_client_side_window_decorations": true,
+    "themed_title_bar": true,
+	"theme": "One.sublime-theme",
+	"ignored_packages":
+	[
+		"Vintage",
+	],
+	"index_files": true,
+}
