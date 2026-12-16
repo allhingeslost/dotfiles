@@ -1,0 +1,336 @@
+{
+    "buckets": [
+        {
+            "Name": "main",
+            "Source": "https://github.com/ScoopInstaller/Main",
+            "Updated": "2026-12-13T10:00:07+05:30",
+            "Manifests": 1746
+        },
+        {
+            "Name": "extras",
+            "Source": "https://github.com/ScoopInstaller/Extras",
+            "Updated": "2026-12-13T10:00:03+05:30",
+            "Manifests": 2483
+        },
+        {
+            "Name": "versions",
+            "Source": "https://github.com/ScoopInstaller/Versions",
+            "Updated": "2026-12-13T01:20:58+05:30",
+            "Manifests": 651
+        },
+        {
+            "Name": "nonportable",
+            "Source": "https://github.com/ScoopInstaller/Nonportable",
+            "Updated": "2026-12-12T07:09:22+05:30",
+            "Manifests": 135
+        },
+        {
+            "Name": "java",
+            "Source": "https://github.com/ScoopInstaller/Java",
+            "Updated": "2026-12-12T11:23:50+05:30",
+            "Manifests": 338
+        },
+        {
+            "Name": "games",
+            "Source": "https://github.com/Calinou/scoop-games",
+            "Updated": "2026-12-13T01:13:59+05:30",
+            "Manifests": 430
+        }
+    ],
+    "apps": [
+        {
+            "Name": "7zip",
+            "Version": "26.06",
+            "Source": "main",
+            "Updated": "2026-11-25T04:47:49.2525297+05:30",
+            "Info": ""
+        },
+        {
+            "Name": "abdownloadmanager",
+            "Version": "1.11.4",
+            "Source": "extras",
+            "Updated": "2026-11-25T04:48:09.9380944+05:30",
+            "Info": ""
+        },
+        {
+            "Name": "audacity",
+            "Version": "4.0.2",
+            "Source": "extras",
+            "Updated": "2026-11-25T04:48:22.3612779+05:30",
+            "Info": ""
+        },
+        {
+            "Name": "blender",
+            "Version": "5.3.0",
+            "Source": "extras",
+            "Updated": "2026-11-25T04:50:13.9778761+05:30",
+            "Info": ""
+        },
+        {
+            "Name": "crystaldiskinfo",
+            "Version": "9.9.5",
+            "Source": "extras",
+            "Updated": "2026-11-25T04:50:22.2071913+05:30",
+            "Info": ""
+        },
+        {
+            "Name": "dark",
+            "Version": "3.14.1",
+            "Source": "main",
+            "Updated": "2026-01-04T06:54:11.3148108+05:30",
+            "Info": ""
+        },
+        {
+            "Name": "everything",
+            "Version": "1.4.1.1032",
+            "Source": "extras",
+            "Updated": "2026-01-30T10:15:49.8834791+05:30",
+            "Info": ""
+        },
+        {
+            "Name": "everythingtoolbar",
+            "Version": "3.5.0",
+            "Source": "extras",
+            "Updated": "2026-10-25T05:41:11.9707232+05:30",
+            "Info": ""
+        },
+        {
+            "Name": "ffmpeg",
+            "Version": "9.1",
+            "Source": "main",
+            "Updated": "2026-11-25T04:50:51.2772375+05:30",
+            "Info": ""
+        },
+        {
+            "Name": "flow-launcher",
+            "Version": "2.1.4",
+            "Source": "extras",
+            "Updated": "2026-09-25T06:02:32.276454+05:30",
+            "Info": ""
+        },
+        {
+            "Name": "foobar2000",
+            "Version": "2.26.3",
+            "Source": "extras",
+            "Updated": "2026-11-25T04:51:11.0744063+05:30",
+            "Info": ""
+        },
+        {
+            "Name": "foobar2000-encoders",
+            "Version": "2026-03-13",
+            "Source": "extras",
+            "Updated": "2026-04-23T05:24:22.4858594+05:30",
+            "Info": ""
+        },
+        {
+            "Name": "git",
+            "Version": "2.56.1",
+            "Source": "main",
+            "Updated": "2026-11-25T04:51:43.9359836+05:30",
+            "Info": ""
+        },
+        {
+            "Name": "git-lfs",
+            "Version": "3.8.1",
+            "Source": "main",
+            "Updated": "2026-10-25T05:29:29.7676394+05:30",
+            "Info": ""
+        },
+        {
+            "Name": "godot",
+            "Version": "4.7.2",
+            "Source": "extras",
+            "Updated": "2026-08-22T06:21:09.6247964+05:30",
+            "Info": ""
+        },
+        {
+            "Name": "godot-mono",
+            "Version": "4.7.2",
+            "Source": "extras",
+            "Updated": "2026-08-22T06:22:21.3900856+05:30",
+            "Info": ""
+        },
+        {
+            "Name": "handbrake",
+            "Version": "1.11.2",
+            "Source": "extras",
+            "Updated": "2026-06-25T16:05:30.9552617+05:30",
+            "Info": ""
+        },
+        {
+            "Name": "handy",
+            "Version": "0.10.2",
+            "Source": "extras",
+            "Updated": "2026-11-25T04:51:49.757009+05:30",
+            "Info": ""
+        },
+        {
+            "Name": "hwmonitor",
+            "Version": "1.68",
+            "Source": "extras",
+            "Updated": "2026-09-25T05:41:53.8213367+05:30",
+            "Info": ""
+        },
+        {
+            "Name": "imageglass",
+            "Version": "10.0.6.906",
+            "Source": "extras",
+            "Updated": "2026-09-25T05:42:23.1681879+05:30",
+            "Info": ""
+        },
+        {
+            "Name": "innounp",
+            "Version": "2.71.4",
+            "Source": "main",
+            "Updated": "2026-11-25T04:51:51.4991652+05:30",
+            "Info": ""
+        },
+        {
+            "Name": "krita",
+            "Version": "5.3.4.1",
+            "Source": "extras",
+            "Updated": "2026-10-25T05:31:41.5654066+05:30",
+            "Info": ""
+        },
+        {
+            "Name": "lunacy",
+            "Version": "14.1",
+            "Source": "extras",
+            "Updated": "2026-05-25T06:08:32.6586935+05:30",
+            "Info": ""
+        },
+        {
+            "Name": "mpv",
+            "Version": "0.42.0",
+            "Source": "extras",
+            "Updated": "2026-11-25T04:52:30.318269+05:30",
+            "Info": ""
+        },
+        {
+            "Name": "nilesoft-shell",
+            "Version": "1.9.18",
+            "Source": "extras",
+            "Updated": "2026-01-04T07:18:11.8555189+05:30",
+            "Info": ""
+        },
+        {
+            "Name": "nsis",
+            "Version": "3.13",
+            "Source": "extras",
+            "Updated": "2026-10-25T05:32:58.5639154+05:30",
+            "Info": ""
+        },
+        {
+            "Name": "playnite",
+            "Version": "10.65",
+            "Source": "extras",
+            "Updated": "2026-11-25T04:54:21.7938303+05:30",
+            "Info": ""
+        },
+        {
+            "Name": "ppsspp",
+            "Version": "1.20.4",
+            "Source": "games",
+            "Updated": "2026-05-25T06:11:06.1542516+05:30",
+            "Info": ""
+        },
+        {
+            "Name": "psfzf",
+            "Version": "2.7.12",
+            "Source": "extras",
+            "Updated": "2026-10-14T18:36:43.9854321+05:30",
+            "Info": ""
+        },
+        {
+            "Name": "qbittorrent",
+            "Version": "5.3.1",
+            "Source": "extras",
+            "Updated": "2026-11-25T04:54:41.2088276+05:30",
+            "Info": ""
+        },
+        {
+            "Name": "renamer",
+            "Version": "7.10",
+            "Source": "extras",
+            "Updated": "2026-09-25T05:46:05.0244834+05:30",
+            "Info": ""
+        },
+        {
+            "Name": "responsively",
+            "Version": "1.18.0",
+            "Source": "extras",
+            "Updated": "2026-02-17T18:56:59.6756147+05:30",
+            "Info": ""
+        },
+        {
+            "Name": "revouninstaller",
+            "Version": "2.7.2",
+            "Source": "extras",
+            "Updated": "2026-10-25T05:50:33.7264495+05:30",
+            "Info": ""
+        },
+        {
+            "Name": "rufus",
+            "Version": "4.16",
+            "Source": "extras",
+            "Updated": "2026-11-25T04:54:42.8616913+05:30",
+            "Info": ""
+        },
+        {
+            "Name": "scoop-search",
+            "Version": "2.1.0",
+            "Source": "main",
+            "Updated": "2026-01-04T07:32:59.9056813+05:30",
+            "Info": ""
+        },
+        {
+            "Name": "sharex",
+            "Version": "22.4.0",
+            "Source": "extras",
+            "Updated": "2026-11-25T04:55:26.6586007+05:30",
+            "Info": ""
+        },
+        {
+            "Name": "sublime-text",
+            "Version": "4-4215",
+            "Source": "extras",
+            "Updated": "2026-11-30T21:06:35.0796753+05:30",
+            "Info": ""
+        },
+        {
+            "Name": "tableplus",
+            "Version": "27.4.1.418",
+            "Source": "extras",
+            "Updated": "2026-11-25T04:56:03.475203+05:30",
+            "Info": ""
+        },
+        {
+            "Name": "unigetui",
+            "Version": "2026.3.4",
+            "Source": "extras",
+            "Updated": "2026-11-25T04:56:18.4254267+05:30",
+            "Info": ""
+        },
+        {
+            "Name": "vita3k",
+            "Version": "4427-73ddf82",
+            "Source": "games",
+            "Updated": "2026-11-25T04:56:28.1965288+05:30",
+            "Info": ""
+        },
+        {
+            "Name": "yaak",
+            "Version": "2026.9.1",
+            "Source": "extras",
+            "Updated": "2026-11-25T04:56:40.4430403+05:30",
+            "Info": ""
+        },
+        {
+            "Name": "zed",
+            "Version": "1.29.3",
+            "Source": "extras",
+            "Updated": "2026-11-25T04:57:02.9746168+05:30",
+            "Info": ""
+        }
+    ]
+}
