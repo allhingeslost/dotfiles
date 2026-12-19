@@ -1,7 +1,74 @@
+option coreutils system
+
+option default-mode normal
+
 permissions deny agent agent_dispatch agent_send agent_status agent_stop agentic_fetch
 
 permissions allow view ls grep glob edit multiedit write fetch
 
-permissions safe "pwd" "ls"
-permissions safe "git status" "git diff" "git log"
-permissions safe "jj status" "jj diff" "jj log" "jj show" "jj root"
+hook add PreToolUse --name opencode-perms --matcher '^bash$' --command '
+cmd="$CRUSH_TOOL_INPUT_COMMAND"
+nl=$(printf "\n_"); nl="${nl%_}"
+
+case "$cmd" in
+  *"$nl"*|*[\;\&\|\`\$\<\>\(\)]*) exit 0 ;;
+esac
+
+cmd="${cmd#"${cmd%%[![:space:]]*}"}"
+
+allow() {
+  case "$cmd" in
+    "$1"|"$1"\ *) printf "{\"decision\":\"allow\"}\n"; exit 0 ;;
+  esac
+}
+
+allow pwd
+allow ls
+allow ast-grep
+allow sg
+allow rg
+allow difft
+allow eza
+allow dust
+allow ouch
+allow jaq
+allow choose
+allow sd
+allow procs
+allow xh
+allow hurl
+allow just
+allow pitchfork
+
+allow "git status"
+allow "git diff"
+allow "git log"
+allow "git show"
+allow "git branch"
+allow "git rev-parse"
+allow "jj status"
+allow "jj diff"
+allow "jj log"
+allow "jj show"
+allow "jj root"
+
+allow uv
+allow python
+allow aube
+allow aubr
+allow aubx
+allow node
+allow cargo
+allow rustc
+allow rustfmt
+allow go
+allow zig
+allow odin
+allow dotnet
+allow mix
+allow elixir
+allow erlc
+allow erl
+
+exit 0
+'
