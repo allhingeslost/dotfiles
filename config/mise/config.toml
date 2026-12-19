@@ -57,3 +57,46 @@ yazi = "latest"
 zellij = "latest"
 zig = "latest"
 zoxide = "latest"
+
+[tasks."clean:go"]
+run = "go clean -cache -testcache -modcache -fuzzcache"
+
+[tasks."clean:node"]
+run = [
+  "npm cache clean --force",
+  'rm -rf "${HOME}/.npm/_npx"',
+  "aube store prune",
+  "aube cache prune --age-days 0",
+]
+run_windows = [
+  "npm cache clean --force",
+  'rmdir /s /q "%LocalAppData%\npm-cache\_npx" 2>nul || ver >nul',
+  "aube store prune",
+  "aube cache prune --age-days 0",
+]
+
+[tasks."clean:python"]
+run = [
+  "uv cache clean",
+  "pip cache purge 2>/dev/null || true",
+]
+run_windows = [
+  "uv cache clean",
+  "pip cache purge 2>nul || ver >nul",
+]
+
+[tasks."clean:rust"]
+run = '''
+CARGO_DIR="${CARGO_HOME:-$HOME/.cargo}"
+rm -rf \
+  "$CARGO_DIR/registry/cache" \
+  "$CARGO_DIR/registry/src" \
+  "$CARGO_DIR/git/db" \
+  "$CARGO_DIR/git/checkouts"
+'''
+run_windows = [
+  'rmdir /s /q "%USERPROFILE%\.cargo\registry\cache" 2>nul || ver >nul',
+  'rmdir /s /q "%USERPROFILE%\.cargo\registry\src" 2>nul || ver >nul',
+  'rmdir /s /q "%USERPROFILE%\.cargo\git\db" 2>nul || ver >nul',
+  'rmdir /s /q "%USERPROFILE%\.cargo\git\checkouts" 2>nul || ver >nul',
+]
