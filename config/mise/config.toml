@@ -58,6 +58,10 @@ zellij = "latest"
 zig = "latest"
 zoxide = "latest"
 
+[tasks.clean]
+description = "Clean all language/package caches"
+depends = ["clean:*"]
+
 [tasks."clean:go"]
 run = "go clean -cache -testcache -modcache -fuzzcache"
 
