@@ -1,3 +1,6 @@
+[settings]
+erlang.compile = false
+
 [tool_alias]
 gh-dash = "github:dlvhdr/gh-dash"
 kondo = "github:tbillington/kondo"
@@ -41,7 +44,7 @@ lazygit = "latest"
 lazysql = "latest"
 lnav = "latest"
 neovim = "latest"
-node = "lts"
+node = "latest"
 odin = "latest"
 opencode = "latest"
 ouch = "latest"
