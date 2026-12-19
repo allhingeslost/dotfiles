@@ -61,34 +61,46 @@ zoxide = "latest"
 [tasks.clean]
 depends = ["clean:*"]
 
+[tasks."clean:mise"]
+run = [
+  "mise -y prune",
+  "mise cache clear",
+]
+
+[tasks."clean:scoop"]
+run = "true"
+run_windows = [
+  "scoop cache rm *",
+  "scoop cleanup *",
+]
+
 [tasks."clean:go"]
 run = "go clean -cache -testcache -modcache -fuzzcache"
 
-[tasks."clean:node"]
+[tasks."clean:npm"]
 run = [
   "npm cache clean --force",
   'rm -rf "${HOME}/.npm/_npx"',
-  "aube store prune",
-  "aube cache prune --age-days 0",
 ]
 run_windows = [
   "npm cache clean --force",
   'rmdir /s /q "%LocalAppData%\npm-cache\_npx" 2>nul || ver >nul',
+]
+
+[tasks."clean:aube"]
+run = [
   "aube store prune",
   "aube cache prune --age-days 0",
 ]
 
-[tasks."clean:python"]
-run = [
-  "uv cache clean",
-  "pip cache purge 2>/dev/null || true",
-]
-run_windows = [
-  "uv cache clean",
-  "pip cache purge 2>nul || ver >nul",
-]
+[tasks."clean:uv"]
+run = "uv cache clean"
 
-[tasks."clean:rust"]
+[tasks."clean:pip"]
+run = "pip cache purge 2>/dev/null || true"
+run_windows = "pip cache purge 2>nul || ver >nul"
+
+[tasks."clean:cargo"]
 run = '''
 CARGO_DIR="${CARGO_HOME:-$HOME/.cargo}"
 rm -rf \
@@ -103,3 +115,15 @@ run_windows = [
   'rmdir /s /q "%USERPROFILE%\.cargo\git\db" 2>nul || ver >nul',
   'rmdir /s /q "%USERPROFILE%\.cargo\git\checkouts" 2>nul || ver >nul',
 ]
+
+[tasks."clean:wslc"]
+run = "true"
+run_windows = [
+  "wslc container prune -f",
+  "wslc image prune -f",
+  "wslc network prune -f",
+]
+
+[tasks."clean:podman"]
+run = "podman system prune -af"
+run_windows = "ver >nul"
