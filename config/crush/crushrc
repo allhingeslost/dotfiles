@@ -29,6 +29,24 @@ allow_exact() {
   esac
 }
 
+deny() {
+  case "$cmd" in
+    "$1"|"$1"\ *)
+      printf "{\"decision\":\"deny\",\"reason\":\"%s\"}\n" "${2:-$1 is blocked by hook policy}"
+      exit 0
+      ;;
+  esac
+}
+
+deny_exact() {
+  case "$cmd" in
+    "$1")
+      printf "{\"decision\":\"deny\",\"reason\":\"%s\"}\n" "${2:-$1 is blocked by hook policy}"
+      exit 0
+      ;;
+  esac
+}
+
 allow pwd
 allow ls
 allow ast-grep
