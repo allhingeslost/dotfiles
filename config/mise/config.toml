@@ -17,7 +17,10 @@ cloudflared = "latest"
 crush = "latest"
 delta = "latest"
 difftastic = "latest"
+dotnet = "latest"
 dust = "latest"
+elixir = "latest"
+erlang = "latest"
 eza = "latest"
 fd = "latest"
 fzf = "latest"
@@ -114,6 +117,31 @@ run_windows = [
   'rmdir /s /q "%USERPROFILE%\.cargo\registry\src" 2>nul || ver >nul',
   'rmdir /s /q "%USERPROFILE%\.cargo\git\db" 2>nul || ver >nul',
   'rmdir /s /q "%USERPROFILE%\.cargo\git\checkouts" 2>nul || ver >nul',
+]
+
+[tasks."clean:dotnet"]
+run = [
+  "dotnet build-server shutdown",
+  "dotnet nuget locals all --clear",
+]
+
+[tasks."clean:elixir"]
+run = '''
+HEX_DIR="${HEX_HOME:-$HOME/.hex}"
+CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}"
+rm -rf \
+  "$HEX_DIR/packages" \
+  "$HEX_DIR/cache.ets" \
+  "${MIX_INSTALL_DIR:-$CACHE_DIR/mix/installs}" \
+  "$HOME/Library/Caches/mix/installs" \
+  "${REBAR_CACHE_DIR:-$CACHE_DIR/rebar3}" \
+  "$HOME/Library/Caches/rebar3"
+'''
+run_windows = [
+  'rmdir /s /q "%USERPROFILE%\.hex\packages" 2>nul || ver >nul',
+  'del /f /q "%USERPROFILE%\.hex\cache.ets" 2>nul || ver >nul',
+  'rmdir /s /q "%LocalAppData%\mix\Cache\installs" 2>nul || ver >nul',
+  'rmdir /s /q "%LocalAppData%\rebar3\Cache" 2>nul || ver >nul',
 ]
 
 [tasks."clean:wslc"]
