@@ -59,7 +59,6 @@ zig = "latest"
 zoxide = "latest"
 
 [tasks.clean]
-description = "Clean all language/package caches"
 depends = ["clean:*"]
 
 [tasks."clean:go"]
