@@ -6,7 +6,7 @@ permissions deny agent agent_dispatch agent_send agent_status agent_stop agentic
 
 permissions allow view ls grep glob edit multiedit write fetch
 
-hook add PreToolUse --name opencode-perms --matcher '^bash$' --command '
+hook add PreToolUse --name permissions --matcher '^bash$' --command '
 cmd="$CRUSH_TOOL_INPUT_COMMAND"
 nl=$(printf "\n_"); nl="${nl%_}"
 
@@ -15,10 +15,17 @@ case "$cmd" in
 esac
 
 cmd="${cmd#"${cmd%%[![:space:]]*}"}"
+cmd="${cmd%"${cmd##*[![:space:]]}"}"
 
 allow() {
   case "$cmd" in
     "$1"|"$1"\ *) printf "{\"decision\":\"allow\"}\n"; exit 0 ;;
+  esac
+}
+
+allow_exact() {
+  case "$cmd" in
+    "$1") printf "{\"decision\":\"allow\"}\n"; exit 0 ;;
   esac
 }
 
@@ -38,6 +45,7 @@ allow procs
 allow xh
 allow hurl
 allow just
+allow "mise run"
 allow pitchfork
 
 allow "git status"

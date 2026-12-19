@@ -47,6 +47,12 @@ When running commands in another directory, pass the working directory option in
 ### VCS, Tasks & Language Toolchains
 - **`jj`** - Prefer over `git` when `.jj` exists — `jj status`, `jj log -n 10`, `jj diff`
 - **`just`** - Run project recipes when a `justfile` exists — `just --list` / `just test`
+- **`mise`** - Run tasks defined in `mise.toml` or `mise-tasks/` (inspect `mise.toml` / `mise-tasks/` with `read`/`glob`; always use `mise run ...`, never `mise r` or bare `mise <task>`; put `mise` flags *before* the task name, and quote wildcards so the shell doesn't expand them):
+  - Run a task (with optional task args after it): `mise run build --release`, `mise run test -- --nocapture`
+  - Wildcard task groups (`*` matches one `:`-separated group, `**` matches across nested `:` groups, `{a,b}` matches alternatives): `mise run 'clean:*'` (runs `clean:cache`, `clean:dist`, etc.), `mise run 'test:**'`, `mise run 'clean:{cache,dist}'`
+  - Monorepo wildcard paths (`//...`): `mise run '//...:test'`, `mise run '//apps/...:build'`
+  - Multiple tasks (parallel by default; separate tasks and their own args with `:::`): `mise run lint ::: test --verbose ::: 'clean:*'`
+  - Execution control & tags (flags before task): `mise run -n 'clean:*'` (dry-run), `mise run -j 1 lint ::: test` (sequential), `mise run -f build` (force rerun ignoring cached outputs), `mise run -c 'test:*'` (continue on error), `mise run --tag lint`
 - **`uv`** - Python env, scripts, and packages (replaces `pip`/`venv`) — `uv run pytest`, `uv sync`, `uv add httpx`
 - **`python`** - Run Python scripts/modules — `python -m unittest`
 - **`aube` / `aubr` / `aubx`** - Fast Node.js package manager & binary runner (preserves existing lockfiles) — `aube install`, `aube run test`, `aubx tsc --noEmit`

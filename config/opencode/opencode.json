@@ -30,6 +30,7 @@
     { "action": "shell", "resource": "xh *", "effect": "allow" },
     { "action": "shell", "resource": "hurl *", "effect": "allow" },
     { "action": "shell", "resource": "just *", "effect": "allow" },
+    { "action": "shell", "resource": "mise run *", "effect": "allow" },
     { "action": "shell", "resource": "pitchfork *", "effect": "allow" },
 
     { "action": "shell", "resource": "git status *", "effect": "allow" },
