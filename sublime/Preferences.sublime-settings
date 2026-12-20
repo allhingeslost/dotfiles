@@ -1,12 +1,13 @@
 {
 	"gtk_client_side_window_decorations": true,
-    "themed_title_bar": true,
+	"themed_title_bar": true,
 	"theme": "One.sublime-theme",
 	"font_face": "JetBrainsMono Nerd Font Mono",
-    "font_size": 10,
-    "ignored_packages":
+	"font_size": 10,
+	"ignored_packages":
 	[
 		"Vintage",
 	],
-	"index_files": true,	  
+	"index_files": true,
+	"save_on_focus_lost": true
 }
