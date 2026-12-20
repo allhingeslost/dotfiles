@@ -17,12 +17,12 @@ When calling `shell` in another directory, pass `workdir` instead of chaining `c
 ## 2. Modern CLI Tools (Use in `shell` with Examples)
 
 ### Code Search, AST & Diffs
-- **`ast-grep` (`sg`)** - Syntax-aware AST outline, search, and multi-file codemods (use `edit`/`apply_patch` for single-file edits, `sg` for structural queries & bulk AST refactors):
-  - Outline file/folder symbols: `sg outline src/parser.ts`
-  - Structural search: `sg run -p 'console.log($$$ARGS)' -l ts src/`
-  - Preview bulk rewrite (dry-run): `sg run -p 'logger.warn($M)' -r 'logger.warning($M)' -l py src/`
-  - Apply bulk rewrite: `sg run -p 'logger.warn($M)' -r 'logger.warning($M)' -l py --update-all src/`
-  - Lint/scan with JSON output: `sg scan --json`
+- **`ast-grep`** - Syntax-aware AST outline, search, and multi-file codemods (use `edit`/`apply_patch` for single-file edits, `ast-grep` for structural queries & bulk AST refactors):
+  - Outline file/folder symbols: `ast-grep outline src/parser.ts`
+  - Structural search: `ast-grep run -p 'console.log($$$ARGS)' -l ts src/`
+  - Preview bulk rewrite (dry-run): `ast-grep run -p 'logger.warn($M)' -r 'logger.warning($M)' -l py src/`
+  - Apply bulk rewrite: `ast-grep run -p 'logger.warn($M)' -r 'logger.warning($M)' -l py --update-all src/`
+  - Lint/scan with JSON output: `ast-grep scan --json`
 - **`rg`** - Ripgrep for counts, file lists, or stats built-in `grep` cannot do — `rg --count-matches "TODO" src/`
 - **`fd`** - Fast file finder for metadata filters (age, size, type) — `fd -e rs --changed-within 2d src/`
 - **`difft`** - Structural AST diff between two files or git revisions — `difft old.rs new.rs`

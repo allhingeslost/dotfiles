@@ -17,7 +17,6 @@
     { "action": "shell", "resource": "pwd *", "effect": "allow" },
     { "action": "shell", "resource": "ls *", "effect": "allow" },
     { "action": "shell", "resource": "ast-grep *", "effect": "allow" },
-    { "action": "shell", "resource": "sg *", "effect": "allow" },
     { "action": "shell", "resource": "rg *", "effect": "allow" },
     { "action": "shell", "resource": "difft *", "effect": "allow" },
     { "action": "shell", "resource": "eza *", "effect": "allow" },
