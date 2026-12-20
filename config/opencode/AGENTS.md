@@ -17,11 +17,12 @@ When calling `shell` in another directory, pass `workdir` instead of chaining `c
 ## 2. Modern CLI Tools (Use in `shell` with Examples)
 
 ### Code Search, AST & Diffs
-- **`ast-grep`** - Syntax-aware AST outline, search, and multi-file codemods (use `edit`/`apply_patch` for single-file edits, `ast-grep` for structural queries & bulk AST refactors):
+- **`ast-grep`** - Syntax-aware AST outline, search, and multi-file codemods (use `edit`/`apply_patch` for single-file edits, `ast-grep` for structural queries & bulk AST refactors; always pass `-l <lang>` and narrow paths/`--globs` so it skips unrelated files):
   - Outline file/folder symbols: `ast-grep outline src/parser.ts`
-  - Structural search: `ast-grep run -p 'console.log($$$ARGS)' -l ts src/`
-  - Preview bulk rewrite (dry-run): `ast-grep run -p 'logger.warn($M)' -r 'logger.warning($M)' -l py src/`
-  - Apply bulk rewrite: `ast-grep run -p 'logger.warn($M)' -r 'logger.warning($M)' -l py --update-all src/`
+  - Test a pattern fast before scanning the repo: `echo 'code' | ast-grep run -p '<pattern>' -l ts --stdin` (add `--debug-query=ast` if 0 matches)
+  - Structural search: `ast-grep run -p 'console.log($$$ARGS)' -l ts --globs '!**/*.test.ts' src/`
+  - Preview & apply single-pattern rewrite: `ast-grep run -p 'logger.warn($M)' -r 'logger.warning($M)' -l py src/` then add `-U` (`--update-all`)
+  - Multi-rule / conditional bulk rewrite in one AST pass: `ast-grep scan -r rules.yml -U src/` (write `rules.yml` with `write`, or use `--inline-rules '...'` for ad-hoc rules)
   - Lint/scan with JSON output: `ast-grep scan --json`
 - **`rg`** - Ripgrep for counts, file lists, or stats built-in `grep` cannot do — `rg --count-matches "TODO" src/`
 - **`fd`** - Fast file finder for metadata filters (age, size, type) — `fd -e rs --changed-within 2d src/`
