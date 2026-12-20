@@ -42,6 +42,7 @@
   "auto_install_extensions": {
     "material-icon-theme": true,
     "one-dark-pro": true,
+    "astro": true,
     "svelte": true,
     "html": true,
     "sql": true,
@@ -50,6 +51,7 @@
   "auto_update_extensions": {
     "material-icon-theme": true,
     "one-dark-pro": true,
+    "astro": true,
     "svelte": true,
     "html": true,
     "sql": true,
