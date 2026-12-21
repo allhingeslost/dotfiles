@@ -11,14 +11,14 @@ Never use `bash` for anything a built-in tool can do:
 - **Never fetch web pages** with `curl`, `wget`, `Invoke-WebRequest` (`iwr`), or `Invoke-RestMethod` (`irm`) — use `fetch`.
 
 Only call `bash` when no built-in tool can do the job (AST queries/codemods, builds, tests, JSON pipelines, archives, VCS, daemons, API calls, deterministic counts/stats).
-When running commands in another directory, pass the working directory option instead of chaining `cd ... && ...` (and avoid pipelines/redirections when a single command works).
+When working in another directory, pass the tool's path/directory flag (e.g., `path` on `ls`/`grep`/`glob`, or `mise -C dir`, `jj -R dir`, `cargo --manifest-path ...`) instead of chaining `cd ... && ...` (and avoid pipelines/redirections when a single command works).
 
 ---
 
 ## 2. Modern CLI Tools (Use in `bash` with Examples)
 
 ### Code Search, AST & Diffs
-- **`ast-grep`** - Syntax-aware AST outline, search, and multi-file codemods (use `write`/`multiedit` for single-file edits, `ast-grep` for structural queries & bulk AST refactors; always pass `-l <lang>` and narrow paths/`--globs` so it skips unrelated files):
+- **`ast-grep`** - Syntax-aware AST outline, search, and multi-file codemods (use `edit`/`multiedit` for single-file edits, `ast-grep` for structural queries & bulk AST refactors; always pass `-l <lang>` and narrow paths/`--globs` so it skips unrelated files):
   - Outline file/folder symbols: `ast-grep outline src/parser.ts`
   - Test a pattern fast before scanning the repo: `echo 'code' | ast-grep run -p '<pattern>' -l ts --stdin` (add `--debug-query=ast` if 0 matches)
   - Structural search: `ast-grep run -p 'console.log($$$ARGS)' -l ts --globs '!**/*.test.ts' src/`
@@ -27,7 +27,7 @@ When running commands in another directory, pass the working directory option in
   - Lint/scan with JSON output: `ast-grep scan --json`
 - **`rg`** - Ripgrep for counts, file lists, or stats built-in `grep` cannot do — `rg --count-matches "TODO" src/`
 - **`fd`** - Fast file finder for metadata filters (age, size, type) — `fd -e rs --changed-within 2d src/`
-- **`difft`** - Structural AST diff between two files or git revisions — `difft old.rs new.rs`
+- **`difft`** - Structural AST diff between two files/directories (`difft old.rs new.rs`), or via VCS (`jj diff --tool difft` / `git -c diff.external=difft diff`)
 
 ### Files, Disk, Archives & Text Pipelines
 - **`eza`** - Directory metadata or tree view when `ls` isn't enough — `eza --tree --level=2 --git-ignore`
@@ -46,9 +46,9 @@ When running commands in another directory, pass the working directory option in
 - **`cloudflared`** - Expose a local port via tunnel (only when explicitly requested) — `cloudflared tunnel --url http://localhost:3000`
 
 ### VCS, Tasks & Language Toolchains
-- **`jj`** - Prefer over `git` when `.jj` exists — `jj status`, `jj log -n 10`, `jj diff`
+- **`jj`** - Prefer over `git` when `.jj` exists; never run mutating `git` commands (`add`, `commit`, `checkout`, `reset`) — `jj status`, `jj log -n 10`, `jj diff`
 - **`just`** - Run project recipes when a `justfile` exists — `just --list` / `just test`
-- **`mise`** - Run tasks defined in `mise.toml` or `mise-tasks/` (inspect `mise.toml` / `mise-tasks/` with `read`/`glob`; always use `mise run ...`, never `mise r` or bare `mise <task>`; put `mise` flags *before* the task name, and quote wildcards so the shell doesn't expand them):
+- **`mise`** - Run tasks defined in `mise.toml` or `mise-tasks/` (inspect `mise.toml` / `mise-tasks/` with `view`/`glob`; always use `mise run ...`, never `mise r` or bare `mise <task>`; put `mise` flags *before* the task name, and quote wildcards so the shell doesn't expand them):
   - Run a task (with optional task args after it): `mise run build --release`, `mise run test -- --nocapture`
   - Wildcard task groups (`*` matches one `:`-separated group, `**` matches across nested `:` groups, `{a,b}` matches alternatives): `mise run 'clean:*'` (runs `clean:cache`, `clean:dist`, etc.), `mise run 'test:**'`, `mise run 'clean:{cache,dist}'`
   - Monorepo wildcard paths (`//...`): `mise run '//...:test'`, `mise run '//apps/...:build'`
@@ -56,7 +56,7 @@ When running commands in another directory, pass the working directory option in
   - Execution control & tags (flags before task): `mise run -n 'clean:*'` (dry-run), `mise run -j 1 lint ::: test` (sequential), `mise run -f build` (force rerun ignoring cached outputs), `mise run -c 'test:*'` (continue on error), `mise run --tag lint`
 - **`uv`** - Python env, scripts, and packages (replaces `pip`/`venv`) — `uv run pytest`, `uv sync`, `uv add httpx`
 - **`python`** - Run Python scripts/modules — `python -m unittest`
-- **`aube` / `aubr` / `aubx`** - Fast Node.js package manager & binary runner (preserves existing lockfiles) — `aube install`, `aube run test`, `aubx tsc --noEmit`
+- **`aube` / `aubr` / `aubx`** - Fast Node.js package manager & binary runner (preserves existing lockfiles) — `aube install`, `aubr test`, `aube exec tsc -- --noEmit` (or `aubx` for one-off `dlx` tools)
 - **`node`** - Run JS/TS scripts and built-in test runner — `node --test`
 - **`cargo` / `rustc`** - Rust build, check, test, lint — `cargo test`, `cargo clippy`
 - **`go`** - Go build & test — `go test ./...`

@@ -26,7 +26,7 @@ When calling `shell` in another directory, pass `workdir` instead of chaining `c
   - Lint/scan with JSON output: `ast-grep scan --json`
 - **`rg`** - Ripgrep for counts, file lists, or stats built-in `grep` cannot do — `rg --count-matches "TODO" src/`
 - **`fd`** - Fast file finder for metadata filters (age, size, type) — `fd -e rs --changed-within 2d src/`
-- **`difft`** - Structural AST diff between two files or git revisions — `difft old.rs new.rs`
+- **`difft`** - Structural AST diff between two files/directories (`difft old.rs new.rs`), or via VCS (`jj diff --tool difft` / `git -c diff.external=difft diff`)
 
 ### Files, Disk, Archives & Text Pipelines
 - **`eza`** - Directory metadata or tree view when `read` isn't enough — `eza --tree --level=2 --git-ignore`
@@ -45,7 +45,7 @@ When calling `shell` in another directory, pass `workdir` instead of chaining `c
 - **`cloudflared`** - Expose a local port via tunnel (only when explicitly requested) — `cloudflared tunnel --url http://localhost:3000`
 
 ### VCS, Tasks & Language Toolchains
-- **`jj`** - Prefer over `git` when `.jj` exists — `jj status`, `jj log -n 10`, `jj diff`
+- **`jj`** - Prefer over `git` when `.jj` exists; never run mutating `git` commands (`add`, `commit`, `checkout`, `reset`) — `jj status`, `jj log -n 10`, `jj diff`
 - **`just`** - Run project recipes when a `justfile` exists — `just --list` / `just test`
 - **`mise`** - Run tasks defined in `mise.toml` or `mise-tasks/` (inspect `mise.toml` / `mise-tasks/` with `read`/`glob`; always use `mise run ...`, never `mise r` or bare `mise <task>`; put `mise` flags *before* the task name, and quote wildcards so the shell doesn't expand them):
   - Run a task (with optional task args after it): `mise run build --release`, `mise run test -- --nocapture`
@@ -55,7 +55,7 @@ When calling `shell` in another directory, pass `workdir` instead of chaining `c
   - Execution control & tags (flags before task): `mise run -n 'clean:*'` (dry-run), `mise run -j 1 lint ::: test` (sequential), `mise run -f build` (force rerun ignoring cached outputs), `mise run -c 'test:*'` (continue on error), `mise run --tag lint`
 - **`uv`** - Python env, scripts, and packages (replaces `pip`/`venv`) — `uv run pytest`, `uv sync`, `uv add httpx`
 - **`python`** - Run Python scripts/modules — `python -m unittest`
-- **`aube` / `aubr` / `aubx`** - Fast Node.js package manager & binary runner (preserves existing lockfiles) — `aube install`, `aube run test`, `aubx tsc --noEmit`
+- **`aube` / `aubr` / `aubx`** - Fast Node.js package manager & binary runner (preserves existing lockfiles) — `aube install`, `aubr test`, `aube exec tsc -- --noEmit` (or `aubx` for one-off `dlx` tools)
 - **`node`** - Run JS/TS scripts and built-in test runner — `node --test`
 - **`cargo` / `rustc`** - Rust build, check, test, lint — `cargo test`, `cargo clippy`
 - **`go`** - Go build & test — `go test ./...`
