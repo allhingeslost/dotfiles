@@ -1,6 +1,8 @@
 # ~/.config/crush/plugins/models.sh
 
 REFRESH_TTL=300
+CATWALK_URL="https://catwalk.charm.land/v3/providers"
+MODELS_DEV_URL="https://models.dev/api.json"
 
 if command -v jq >/dev/null 2>&1; then
   JQ=jq
@@ -52,7 +54,8 @@ fetch_json() {
   fi
 }
 
-JSON_CACHE="$CRUSH_CONFIG_DIR/models.json"
+MODELS_CACHE="$CRUSH_CONFIG_DIR/models.json"
+CATWALK_CACHE="$CRUSH_CONFIG_DIR/catwalk.json"
 STAMP_FILE="$CRUSH_CONFIG_DIR/models.stamp"
 PROVIDERS_JSON="$CRUSH_DATA_DIR/providers.json"
 
@@ -62,7 +65,7 @@ last_sync=0
 [[ "$last_sync" =~ ^[0-9]+$ ]] || last_sync=0
 
 need_fetch=0
-if [[ ! -f "$JSON_CACHE" ]]; then
+if [[ ! -f "$MODELS_CACHE" || ! -f "$CATWALK_CACHE" ]]; then
   need_fetch=1
 elif (( now > 0 && now - last_sync >= REFRESH_TTL )); then
   need_fetch=1
@@ -70,22 +73,55 @@ fi
 
 need_build=0
 if (( need_fetch == 1 )); then
-  if fetch_json "https://models.dev/api.json" "${JSON_CACHE}.tmp"; then
+  fetched_any=0
+
+  if fetch_json "$CATWALK_URL" "${CATWALK_CACHE}.tmp"; then
     json_type=""
-    json_type=$("$JQ" -r 'type' "${JSON_CACHE}.tmp" 2>/dev/null) || json_type=""
-    if [[ "$json_type" == "object" ]]; then
-      "$JQ" -c '.' "${JSON_CACHE}.tmp" > "$JSON_CACHE"
-      printf '%s\n' "$now" > "$STAMP_FILE"
+    json_type=$("$JQ" -r 'type' "${CATWALK_CACHE}.tmp" 2>/dev/null) || json_type=""
+    if [[ "$json_type" == "array" ]]; then
+      "$JQ" -c '.' "${CATWALK_CACHE}.tmp" > "$CATWALK_CACHE"
+      fetched_any=1
       need_build=1
     fi
   fi
-  cleanup_file "${JSON_CACHE}.tmp"
+  cleanup_file "${CATWALK_CACHE}.tmp"
+
+  if fetch_json "$MODELS_DEV_URL" "${MODELS_CACHE}.tmp"; then
+    json_type=""
+    json_type=$("$JQ" -r 'type' "${MODELS_CACHE}.tmp" 2>/dev/null) || json_type=""
+    if [[ "$json_type" == "object" ]]; then
+      "$JQ" -c '.' "${MODELS_CACHE}.tmp" > "$MODELS_CACHE"
+      fetched_any=1
+      need_build=1
+    fi
+  fi
+  cleanup_file "${MODELS_CACHE}.tmp"
+
+  if (( fetched_any == 1 )); then
+    printf '%s\n' "$now" > "$STAMP_FILE"
+  fi
 fi
 
-[[ -f "$JSON_CACHE" ]] || return 0
+[[ -f "$CATWALK_CACHE" || -f "$MODELS_CACHE" ]] || return 0
 
-if (( need_build == 1 )) || [[ ! -f "$PROVIDERS_JSON" ]] || [[ "$JSON_CACHE" -nt "$PROVIDERS_JSON" ]]; then
-  "$JQ" '
+if (( need_build == 1 )) \
+  || [[ ! -f "$PROVIDERS_JSON" ]] \
+  || [[ -f "$MODELS_CACHE" && "$MODELS_CACHE" -nt "$PROVIDERS_JSON" ]] \
+  || [[ -f "$CATWALK_CACHE" && "$CATWALK_CACHE" -nt "$PROVIDERS_JSON" ]]; then
+
+  catwalk_src="$CATWALK_CACHE"
+  models_src="$MODELS_CACHE"
+
+  if [[ ! -f "$catwalk_src" ]]; then
+    catwalk_src="${CATWALK_CACHE}.empty"
+    printf '[]\n' > "$catwalk_src"
+  fi
+  if [[ ! -f "$models_src" ]]; then
+    models_src="${MODELS_CACHE}.empty"
+    printf '{}\n' > "$models_src"
+  fi
+
+  "$JQ" -n --slurpfile catwalk_file "$catwalk_src" --slurpfile mdev_file "$models_src" '
     def default_url($id):
       if   $id == "openai"    then "https://api.openai.com/v1"
       elif $id == "anthropic" then "https://api.anthropic.com/v1"
@@ -146,8 +182,11 @@ if (( need_build == 1 )) || [[ ! -f "$PROVIDERS_JSON" ]] || [[ "$JSON_CACHE" -nt
         end
       end;
 
+    ($catwalk_file[0] | if type == "array"  then map(.name = "Catwalk " + (.name // .id)) else [] end) as $catwalk |
+    ($mdev_file[0]    | if type == "object" then . else {} end) as $mdev |
+
     [
-      to_entries[] | .key as $pid | .value as $p |
+      $mdev | to_entries[] | .key as $pid | .value as $p |
       select(is_unsupported_sdk($pid; ($p.npm // "")) | not) |
       (($p.api // "") | if length > 0 then . else default_url($pid) end) as $base_url |
       select($base_url != null and ($base_url | length) > 0) |
@@ -176,8 +215,8 @@ if (( need_build == 1 )) || [[ ! -f "$PROVIDERS_JSON" ]] || [[ "$JSON_CACHE" -nt
       select(($models | length) > 0) |
       (($p.env // [])[0] // "") as $env_var |
       {
-        name: ($p.name // $pid),
-        id: $pid,
+        name: ("Models " + ($p.name // $pid)),
+        id: ("models-" + $pid),
         api_key: (if ($env_var | test("^[A-Za-z_][A-Za-z0-9_]*$")) then "$" + $env_var else "" end),
         api_endpoint: $base_url,
         type: crush_type($p.npm // ""),
@@ -185,8 +224,13 @@ if (( need_build == 1 )) || [[ ! -f "$PROVIDERS_JSON" ]] || [[ "$JSON_CACHE" -nt
         default_small_model_id: $models[0].id,
         models: $models
       }
-    ]
-  ' "$JSON_CACHE" > "${PROVIDERS_JSON}.tmp" 2>/dev/null || true
+    ] as $mdev_providers |
+
+    $catwalk + $mdev_providers
+  ' > "${PROVIDERS_JSON}.tmp" 2>/dev/null || true
+
+  cleanup_file "${CATWALK_CACHE}.empty"
+  cleanup_file "${MODELS_CACHE}.empty"
 
   valid_out=""
   valid_out=$("$JQ" -r 'if type == "array" and length > 0 then "ok" else "bad" end' "${PROVIDERS_JSON}.tmp" 2>/dev/null) || valid_out=""
