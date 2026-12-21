@@ -18,7 +18,7 @@ When running commands in another directory, pass the working directory option in
 ## 2. Modern CLI Tools (Use in `bash` with Examples)
 
 ### Code Search, AST & Diffs
-- **`ast-grep`** - Syntax-aware AST outline, search, and multi-file codemods (use `edit`/`apply_patch` for single-file edits, `ast-grep` for structural queries & bulk AST refactors; always pass `-l <lang>` and narrow paths/`--globs` so it skips unrelated files):
+- **`ast-grep`** - Syntax-aware AST outline, search, and multi-file codemods (use `write`/`multiedit` for single-file edits, `ast-grep` for structural queries & bulk AST refactors; always pass `-l <lang>` and narrow paths/`--globs` so it skips unrelated files):
   - Outline file/folder symbols: `ast-grep outline src/parser.ts`
   - Test a pattern fast before scanning the repo: `echo 'code' | ast-grep run -p '<pattern>' -l ts --stdin` (add `--debug-query=ast` if 0 matches)
   - Structural search: `ast-grep run -p 'console.log($$$ARGS)' -l ts --globs '!**/*.test.ts' src/`
