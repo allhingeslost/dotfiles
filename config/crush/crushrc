@@ -6,7 +6,7 @@ option default-mode normal
 
 permissions deny agent agent_dispatch agent_send agent_status agent_stop agentic_fetch
 
-permissions allow view ls grep glob edit multiedit write fetch
+permissions allow view ls grep glob web_search
 
 hook add PreToolUse --name permissions --matcher '^bash$' --command '
 cmd="$CRUSH_TOOL_INPUT_COMMAND"
@@ -31,6 +31,18 @@ allow_exact() {
   esac
 }
 
+ask() {
+  case "$cmd" in
+    "$1"|"$1"\ *) exit 0 ;;
+  esac
+}
+
+ask_exact() {
+  case "$cmd" in
+    "$1") exit 0 ;;
+  esac
+}
+
 deny() {
   case "$cmd" in
     "$1"|"$1"\ *)
@@ -51,51 +63,29 @@ deny_exact() {
 
 allow pwd
 allow ls
-allow ast-grep
-allow rg
-allow difft
 allow eza
 allow dust
-allow ouch
+allow rg
+allow ast-grep
+allow difft
 allow jaq
 allow choose
-allow sd
 allow procs
-allow xh
-allow hurl
-allow just
-allow "mise run"
-allow pitchfork
 
 allow "git status"
 allow "git diff"
 allow "git log"
 allow "git show"
-allow "git branch"
 allow "git rev-parse"
+
 allow "jj status"
 allow "jj diff"
 allow "jj log"
 allow "jj show"
+allow "jj evolog"
+allow "jj op log"
+allow "jj op show"
 allow "jj root"
-
-allow uv
-allow python
-allow aube
-allow aubr
-allow aubx
-allow node
-allow cargo
-allow rustc
-allow rustfmt
-allow go
-allow zig
-allow odin
-allow dotnet
-allow mix
-allow elixir
-allow erlc
-allow erl
 
 exit 0
 '
