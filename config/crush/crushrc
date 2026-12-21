@@ -1,3 +1,5 @@
+option provider-auto-update false
+
 option coreutils system
 
 option default-mode normal
