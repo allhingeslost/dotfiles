@@ -40,7 +40,6 @@
             "font":
             {
                 "face": "JetBrainsMono Nerd Font Mono",
-                "size": 10,
                 "weight": "normal"
             },
             "snapOnInput": false

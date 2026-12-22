@@ -3,7 +3,7 @@
 	"themed_title_bar": true,
 	"theme": "One.sublime-theme",
 	"font_face": "JetBrainsMono Nerd Font Mono",
-	"font_size": 10,
+	"font_size": 12,
 	"ignored_packages":
 	[
 		"Vintage",
