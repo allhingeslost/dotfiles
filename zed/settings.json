@@ -10,7 +10,8 @@
   "use_podman": true,
   "disable_ai": true,
   "terminal": {
-    "cursor_shape": "bar"
+    "cursor_shape": "bar",
+    "font_size": 16
   },
   "show_edit_predictions": false,
   "copilot": {},
