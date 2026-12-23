@@ -10,4 +10,5 @@ scoop
 .config/sublime-text
 .config/nvim
 .config/jj
+.bashrc
 {{- end }}
