@@ -1,0 +1,12 @@
+{{- if ne .chezmoi.os "windows" }}
+AppData
+Documents
+scoop
+{{- end }}
+
+{{- if eq .chezmoi.os "windows" }}
+.config/zed
+.config/sublime-text
+.config/nvim
+.config/jj
+{{- end }}

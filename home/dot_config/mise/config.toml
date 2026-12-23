@@ -1,0 +1,173 @@
+[settings]
+erlang.compile = false
+erlang.precompiled_os = "ubuntu-26.04"
+
+[tool_alias]
+gh-dash = "github:dlvhdr/gh-dash"
+kondo = "github:tbillington/kondo"
+lazysql = "github:jorgerojas26/lazysql"
+ouch = "github:ouch-org/ouch"
+posting = "github:darrenburns/posting"
+procs = "github:dalance/procs"
+
+[tools]
+age = "latest"
+ast-grep = "latest"
+atuin = "latest"
+aube = "latest"
+bat = "latest"
+bottom = "latest"
+chezmoi = "latest"
+choose = "latest"
+cloudflared = "latest"
+crush = "latest"
+delta = "latest"
+difftastic = "latest"
+dotnet = "latest"
+dust = "latest"
+elixir = "latest"
+erlang = "latest"
+eza = "latest"
+fd = "latest"
+fnox = "latest"
+fzf = "latest"
+gh = "latest"
+gh-dash = "latest"
+glow = "latest"
+go = "latest"
+gum = "latest"
+hurl = "latest"
+jaq = "latest"
+jj = "latest"
+jjui = "latest"
+jnv = "latest"
+just = "latest"
+kondo = "latest"
+lazydocker = "latest"
+lazygit = "latest"
+lazysql = "latest"
+lnav = "latest"
+neovim = "latest"
+node = "latest"
+odin = "latest"
+opencode = "latest"
+ouch = "latest"
+pandoc = "latest"
+pitchfork = "latest"
+posting = { version = "latest", prerelease = true }
+procs = "latest"
+python = "latest"
+ripgrep = "latest"
+rust = "latest"
+sd = "latest"
+starship = "latest"
+uv = "latest"
+watchexec = "latest"
+xh = "latest"
+yazi = "latest"
+zellij = "latest"
+zig = "latest"
+zoxide = "latest"
+
+[tasks.opencode]
+dir = "{{cwd}}"
+run = "fnox exec -- opencode --standalone"
+
+[tasks.crush]
+dir = "{{cwd}}"
+run = "fnox exec -- crush"
+
+[tasks.clean]
+depends = ["clean:*"]
+
+[tasks."clean:mise"]
+run = [
+  "mise -y prune",
+  "mise cache clear",
+]
+
+[tasks."clean:scoop"]
+run = "true"
+run_windows = [
+  "scoop cache rm *",
+  "scoop cleanup *",
+]
+
+[tasks."clean:go"]
+run = "go clean -cache -testcache -modcache -fuzzcache"
+
+[tasks."clean:npm"]
+run = [
+  "npm cache clean --force",
+  'rm -rf "${HOME}/.npm/_npx"',
+]
+run_windows = [
+  "npm cache clean --force",
+  'rmdir /s /q "%LocalAppData%\npm-cache\_npx" 2>nul || ver >nul',
+]
+
+[tasks."clean:aube"]
+run = [
+  "aube store prune",
+  "aube cache prune --age-days 0",
+]
+
+[tasks."clean:uv"]
+run = "uv cache clean"
+
+[tasks."clean:pip"]
+run = "pip cache purge 2>/dev/null || true"
+run_windows = "pip cache purge 2>nul || ver >nul"
+
+[tasks."clean:cargo"]
+run = '''
+CARGO_DIR="${CARGO_HOME:-$HOME/.cargo}"
+rm -rf \
+  "$CARGO_DIR/registry/cache" \
+  "$CARGO_DIR/registry/src" \
+  "$CARGO_DIR/git/db" \
+  "$CARGO_DIR/git/checkouts"
+'''
+run_windows = [
+  'rmdir /s /q "%USERPROFILE%\.cargo\registry\cache" 2>nul || ver >nul',
+  'rmdir /s /q "%USERPROFILE%\.cargo\registry\src" 2>nul || ver >nul',
+  'rmdir /s /q "%USERPROFILE%\.cargo\git\db" 2>nul || ver >nul',
+  'rmdir /s /q "%USERPROFILE%\.cargo\git\checkouts" 2>nul || ver >nul',
+]
+
+[tasks."clean:dotnet"]
+run = [
+  "dotnet build-server shutdown",
+  "dotnet nuget locals all --clear",
+]
+
+[tasks."clean:elixir"]
+run = '''
+HEX_DIR="${HEX_HOME:-$HOME/.hex}"
+CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}"
+rm -rf \
+  "$HEX_DIR/packages" \
+  "$HEX_DIR/cache.ets" \
+  "${MIX_INSTALL_DIR:-$CACHE_DIR/mix/installs}" \
+  "$HOME/Library/Caches/mix/installs" \
+  "${REBAR_CACHE_DIR:-$CACHE_DIR/rebar3}" \
+  "$HOME/Library/Caches/rebar3"
+'''
+run_windows = [
+  'rmdir /s /q "%USERPROFILE%\.hex\packages" 2>nul || ver >nul',
+  'del /f /q "%USERPROFILE%\.hex\cache.ets" 2>nul || ver >nul',
+  'rmdir /s /q "%LocalAppData%\mix\Cache\installs" 2>nul || ver >nul',
+  'rmdir /s /q "%LocalAppData%\rebar3\Cache" 2>nul || ver >nul',
+]
+
+[tasks."clean:wslc"]
+run = "true"
+run_windows = [
+  "wslc container prune -f",
+  "wslc image prune -f",
+  "wslc network prune -f",
+]
+
+[tasks."clean:podman"]
+run = "podman system prune -af"
+run_windows = "ver >nul"
