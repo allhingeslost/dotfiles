@@ -68,6 +68,14 @@ zellij = "latest"
 zig = "latest"
 zoxide = "latest"
 
+[tasks.opencode]
+dir = "{{cwd}}"
+run = "fnox exec -- opencode --standalone"
+
+[tasks.crush]
+dir = "{{cwd}}"
+run = "fnox exec -- crush"
+
 [tasks.clean]
 depends = ["clean:*"]
 
