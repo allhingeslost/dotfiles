@@ -5,6 +5,13 @@
     "copyFormatting": "none",
     "copyOnSelect": false,
     "defaultProfile": "{574e775e-4f2a-5b96-ac1e-a2962a402336}",
+    "disabledProfileSources":
+    [
+        "Microsoft.WSL",
+        "Windows.Terminal.Wsl",
+        "Windows.Terminal.Azure",
+        "Windows.Terminal.VisualStudio"
+    ],
     "keybindings":
     [
         {
@@ -54,15 +61,15 @@
                 "source": "Windows.Terminal.PowershellCore"
             },
             {
+                "commandline": "wsl.exe -d Ubuntu --cd ~",
                 "cursorShape": "bar",
-                "guid": "{1b60a41a-0fbd-521b-8de2-4ad62ce73c65}",
+                "guid": "{d48a7330-577e-58cf-804d-51c529f7d45d}",
                 "hidden": false,
-                "icon": "C:\\Users\\arkam\\Pictures\\Saved Pictures\\ubuntu-32x32.png",
-                "name": "Ubuntu",
-                "source": "Microsoft.WSL"
+                "icon": "%USERPROFILE%\\Pictures\\Saved Pictures\\ubuntu-32x32.png",
+                "name": "Ubuntu"
             },
             {
-                "commandline": "sudo \"C:\\Users\\arkam\\AppData\\Local\\Microsoft\\WindowsApps\\Microsoft.PowerShell_8wekyb3d8bbwe\\pwsh.exe\"",
+                "commandline": "sudo \"%LOCALAPPDATA%\\Microsoft\\WindowsApps\\Microsoft.PowerShell_8wekyb3d8bbwe\\pwsh.exe\"",
                 "cursorShape": "bar",
                 "elevate": false,
                 "guid": "{c6cf703b-8636-498b-85f8-1d201e094d88}",
@@ -84,18 +91,6 @@
                 "guid": "{0caa0dad-35be-5f56-a8ff-afceeeaa6101}",
                 "hidden": false,
                 "name": "Command Prompt"
-            },
-            {
-                "guid": "{2ccde49d-982b-54c6-a61f-92a378f96b4f}",
-                "hidden": false,
-                "name": "Developer Command Prompt for VS 18",
-                "source": "Windows.Terminal.VisualStudio"
-            },
-            {
-                "guid": "{0554f5b2-0f4a-53e4-92ee-4c8ebfb889d5}",
-                "hidden": false,
-                "name": "Developer PowerShell for VS 18",
-                "source": "Windows.Terminal.VisualStudio"
             }
         ]
     },
