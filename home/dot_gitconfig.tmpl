@@ -1,12 +1,19 @@
 [user]
 	name = allhingeslost
 	email = arkamdev@gmail.com
-	
+
 [init]
 	defaultBranch = main
 
 [core]
     pager = delta
+{{- if eq .chezmoi.os "windows" }}
+    sshCommand = C:/Windows/System32/OpenSSH/ssh.exe
+{{- else if eq .chezmoi.os "linux" }}
+{{-   if (.chezmoi.kernel.osrelease | lower | contains "microsoft") }}
+    sshCommand = ssh.exe
+{{-   end }}
+{{- end }}
 
 [interactive]
     diffFilter = delta --color-only
