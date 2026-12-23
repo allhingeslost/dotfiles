@@ -1,0 +1,5 @@
+[wsl2]
+virtiofs=true
+
+[experimental]
+sparseVhd=true
