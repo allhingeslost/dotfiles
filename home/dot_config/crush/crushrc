@@ -4,7 +4,7 @@ option coreutils system
 
 option default-mode normal
 
-permissions deny agent agent_dispatch agent_send agent_status agent_stop agentic_fetch
+option subagents false
 
 permissions allow view ls grep glob web_search
 
