@@ -3,11 +3,11 @@
 	"themed_title_bar": true,
 	"theme": "One.sublime-theme",
 	"font_face": "JetBrainsMono Nerd Font Mono",
-	"font_size": 12,
+	"font_size": 11,
 	"ignored_packages":
 	[
 		"Vintage",
 	],
 	"index_files": true,
-	"save_on_focus_lost": true
+	"save_on_focus_lost": true,
 }

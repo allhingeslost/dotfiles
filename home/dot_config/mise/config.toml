@@ -68,6 +68,28 @@ zellij = "latest"
 zig = "latest"
 zoxide = "latest"
 
+[tasks."fnox:init"]
+run = "git clone git@github.com:allhingeslost/secrets.git ~/.config/fnox"
+run_windows = 'powershell -NoProfile -Command "git clone git@github.com:allhingeslost/secrets.git $env:LOCALAPPDATA/fnox"'
+
+[tasks."fnox:sync"]
+depends = ["fnox:pull", "fnox:push"]
+
+[tasks."fnox:pull"]
+run = "git -C ~/.config/fnox pull"
+run_windows = 'powershell -NoProfile -Command "git -C $env:LOCALAPPDATA/fnox pull"'
+
+[tasks."fnox:push"]
+run = """
+cd ~/.config/fnox
+git add -A
+git commit -m "$(date +'Sync: %b %d, %Y at %-I:%M %p')"
+git push
+"""
+run_windows = """
+powershell -NoProfile -Command "cd $env:LOCALAPPDATA/fnox; git add -A; git commit -m (Get-Date -Format '''Sync: ''MMM dd, yyyy'' at ''h:mm tt'); git push"
+"""
+
 [tasks.opencode]
 dir = "{{cwd}}"
 run = "fnox exec -- opencode --standalone"
