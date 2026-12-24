@@ -1,6 +1,6 @@
 # ~/.config/crush/plugins/models.sh
 
-REFRESH_TTL=300
+REFRESH_TTL=86400
 CATWALK_URL="https://catwalk.charm.land/v3/providers"
 MODELS_DEV_URL="https://models.dev/api.json"
 
