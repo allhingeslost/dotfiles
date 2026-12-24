@@ -1,0 +1,50 @@
+calm_mode = true
+pet_mode = false
+tool_collapse_mode = "compact"
+low_motion = true
+fancy_animations = true
+focus_texture = "off"
+work_surface_placement = "bottom"
+work_surface_top_height = 8
+work_surface_side_width = 30
+rail_panel = "tasks"
+bracketed_paste = true
+paste_burst_detection = true
+mention_menu_limit = 128
+mention_walk_depth = 10
+mention_menu_behavior = "fuzzy"
+show_thinking = true
+thinking_default_expanded = false
+thinking_preview_lines = 2
+thinking_highlight = true
+help_expand_groups = false
+contextual_tips = true
+pin_last_prompt = true
+show_tool_details = false
+inline_diffs = "full"
+locale = "auto"
+theme = "custom:one-dark"
+chrome_density = "comfortable"
+composer_density = "comfortable"
+composer_border = true
+composer_multiline_mode = false
+composer_vim_mode = "normal"
+transcript_spacing = "spacious"
+default_mode = "agent"
+context_panel = false
+cost_currency = "usd"
+max_input_history = 100
+permission_posture = "accept-edits"
+status_indicator = "cw"
+synchronized_output = "auto"
+workspace_follow_symlinks = false
+feature_intro_shown = false
+yolo_deprecation_shown = false
+operate_deprecation_shown = false
+work_surface_bottom_migrated = true
+
+[behavioral_tip_impressions]
+repeated_command_hotbar = 1
+
+[footer_hint_uses]
+permission_cycle = 2
