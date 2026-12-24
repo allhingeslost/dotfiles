@@ -1,0 +1,146 @@
+[[rules]]
+tool = "subagent"
+action = "deny"
+
+
+[[rules]]
+tool = "read_file"
+action = "allow"
+
+[[rules]]
+tool = "list_dir"
+action = "allow"
+
+[[rules]]
+tool = "file_search"
+action = "allow"
+
+[[rules]]
+tool = "grep_files"
+action = "allow"
+
+[[rules]]
+tool = "web_search"
+action = "allow"
+
+[[rules]]
+tool = "fetch_url"
+action = "ask"
+
+
+[[rules]]
+tool = "exec_shell"
+command = "pwd"
+action = "allow"
+
+[[rules]]
+tool = "exec_shell"
+command = "ls"
+action = "allow"
+
+[[rules]]
+tool = "exec_shell"
+command = "eza"
+action = "allow"
+
+[[rules]]
+tool = "exec_shell"
+command = "dust"
+action = "allow"
+
+[[rules]]
+tool = "exec_shell"
+command = "rg"
+action = "allow"
+
+[[rules]]
+tool = "exec_shell"
+command = "ast-grep"
+action = "allow"
+
+[[rules]]
+tool = "exec_shell"
+command = "difft"
+action = "allow"
+
+[[rules]]
+tool = "exec_shell"
+command = "jaq"
+action = "allow"
+
+[[rules]]
+tool = "exec_shell"
+command = "choose"
+action = "allow"
+
+[[rules]]
+tool = "exec_shell"
+command = "procs"
+action = "allow"
+
+
+[[rules]]
+tool = "exec_shell"
+command = "git status"
+action = "allow"
+
+[[rules]]
+tool = "exec_shell"
+command = "git diff"
+action = "allow"
+
+[[rules]]
+tool = "exec_shell"
+command = "git log"
+action = "allow"
+
+[[rules]]
+tool = "exec_shell"
+command = "git show"
+action = "allow"
+
+[[rules]]
+tool = "exec_shell"
+command = "git rev-parse"
+action = "allow"
+
+
+[[rules]]
+tool = "exec_shell"
+command = "jj status"
+action = "allow"
+
+[[rules]]
+tool = "exec_shell"
+command = "jj diff"
+action = "allow"
+
+[[rules]]
+tool = "exec_shell"
+command = "jj log"
+action = "allow"
+
+[[rules]]
+tool = "exec_shell"
+command = "jj show"
+action = "allow"
+
+[[rules]]
+tool = "exec_shell"
+command = "jj evolog"
+action = "allow"
+
+[[rules]]
+tool = "exec_shell"
+command = "jj op log"
+action = "allow"
+
+[[rules]]
+tool = "exec_shell"
+command = "jj op show"
+action = "allow"
+
+[[rules]]
+tool = "exec_shell"
+command = "jj root"
+action = "allow"
