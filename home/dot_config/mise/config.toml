@@ -177,6 +177,10 @@ run = "fnox exec -- opencode --standalone"
 dir = "{{cwd}}"
 run = "fnox exec -- crush"
 
+[tasks.codewhale]
+dir = "{{cwd}}"
+run = "fnox exec -- codewhale"
+
 [tasks.clean]
 depends = ["clean:*"]
 
