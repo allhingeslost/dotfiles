@@ -1,0 +1,9 @@
+approval_policy = "on-request"
+sandbox_mode = "workspace-write"
+
+[update]
+check_for_updates = false
+show_whats_new = false
+
+[features]
+subagents = false
