@@ -1,17 +1,17 @@
 # Tooling Rules
 
 ## 1. Built-in Tools First (Strict)
-Never use `shell` for anything a built-in tool can do. Pass `workdir` to `shell` instead of chaining `cd ... && ...`.
+Never run shell commands for anything a built-in tool can do. Use the shell tool's working-directory parameter (e.g., `workdir`/`cwd`) when available instead of chaining `cd ... && ...`.
 
-- `read` - Read files or list directories (never `cat`, `head`, `tail`, `less`, `nl`, `bat`, `ls`, `tree`, `dir`, `Get-Content`, `Get-ChildItem`)
-- `edit` / `apply_patch` - Edit files (never `sed`, `awk`, `perl`, `python -c`, `ruby -e`, `tee`, `ed`, `-replace`, `Set-Content`)
-- `write` / `apply_patch` - Create or overwrite files (never `touch`, `echo >`, `printf >`, `cat <<EOF`, `Set-Content`, `Out-File`, `New-Item`)
-- `glob` - Find files (never `find`, `ls -R`, `where`, `Get-ChildItem -Recurse`)
-- `grep` - Search file contents (never `grep`, `egrep`, `fgrep`, `findstr`, `Select-String`)
-- `webfetch` / `websearch` - Fetch web pages (never `curl`, `wget`, `Invoke-WebRequest`, `Invoke-RestMethod`)
+- **Read files & list directories** - Use built-in read/list tools (never `cat`, `head`, `tail`, `less`, `nl`, `bat`, `ls`, `tree`, `dir`, `Get-Content`, `Get-ChildItem`)
+- **Edit files** - Use built-in edit/patch tools (never `sed`, `awk`, `perl`, `python -c`, `ruby -e`, `tee`, `ed`, `-replace`, `Set-Content`)
+- **Create or overwrite files** - Use built-in write/patch tools (never `touch`, `echo >`, `printf >`, `cat <<EOF`, `Set-Content`, `Out-File`, `New-Item`)
+- **Find files** - Use built-in file-search/glob tools (never `find`, `ls -R`, `where`, `Get-ChildItem -Recurse`)
+- **Search file contents** - Use built-in content-search/grep tools (never `grep`, `egrep`, `fgrep`, `findstr`, `Select-String`)
+- **Web search & fetch** - Use built-in web search/fetch tools (never `curl`, `wget`, `Invoke-WebRequest`, `Invoke-RestMethod`)
 
-## 2. `shell` CLI Tools
-Use `shell` only when no built-in tool can do the job.
+## 2. Shell CLI Tools
+Use the shell tool only when no built-in tool can do the job.
 
 - `ast-grep` - AST outlines, structural search, and multi-file codemods
 - `rg` - Ripgrep for counts, stats, or file lists
