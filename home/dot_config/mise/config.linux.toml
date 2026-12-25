@@ -38,5 +38,49 @@ submodules = true
 [bootstrap.hooks.post-repos]
 run = 'make -C "$HOME/.local/src/ble.sh" install PREFIX="$HOME/.local"'
 
+[tasks."fnox:init"]
+run = "git clone git@github.com:allhingeslost/secrets.git ~/.config/fnox"
+
+[tasks."fnox:pull"]
+run = "git -C ~/.config/fnox pull --ff-only"
+
+[tasks."fnox:push"]
+run = """
+cd ~/.config/fnox
+git add -A
+git commit -m "$(date +'Sync: %b %d, %Y at %-I:%M %p')"
+git push
+"""
+
+[tasks."clean:npm"]
+run = [
+  "npm cache clean --force",
+  'rm -rf "${HOME}/.npm/_npx"',
+]
+
+[tasks."clean:pip"]
+run = "pip cache purge 2>/dev/null || true"
+
+[tasks."clean:cargo"]
+run = '''
+CARGO_DIR="${CARGO_HOME:-$HOME/.cargo}"
+rm -rf \
+  "$CARGO_DIR/registry/cache" \
+  "$CARGO_DIR/registry/src" \
+  "$CARGO_DIR/git/db" \
+  "$CARGO_DIR/git/checkouts"
+'''
+
+[tasks."clean:elixir"]
+run = '''
+HEX_DIR="${HEX_HOME:-$HOME/.hex}"
+CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}"
+rm -rf \
+  "$HEX_DIR/packages" \
+  "$HEX_DIR/cache.ets" \
+  "${MIX_INSTALL_DIR:-$CACHE_DIR/mix/installs}" \
+  "${REBAR_CACHE_DIR:-$CACHE_DIR/rebar3}"
+'''
+
 [tasks."clean:podman"]
 run = "podman system prune -af"

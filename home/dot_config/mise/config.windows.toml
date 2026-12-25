@@ -1,3 +1,87 @@
+[settings]
+windows_default_inline_shell_args = "powershell -NoProfile -Command"
+
+[bootstrap.hooks.pre-packages]
+run = '''
+$ErrorActionPreference = 'Stop'
+$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+
+# 1. Install WinGet (auto-elevates with UAC if missing)
+if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+  $wingetScript = Join-Path $env:TEMP 'mise-install-winget.ps1'
+  @'
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+
+$workDir = Join-Path $env:TEMP 'winget-install'
+$depsDir = Join-Path $workDir 'deps'
+New-Item -ItemType Directory -Force -Path $depsDir | Out-Null
+
+try {
+  $release = Invoke-RestMethod -Uri 'https://api.github.com/repos/microsoft/winget-cli/releases/latest'
+  $bundle = $release.assets | Where-Object { $_.name -like 'Microsoft.DesktopAppInstaller_*.msixbundle' } | Select-Object -First 1
+  $deps = $release.assets | Where-Object { $_.name -eq 'DesktopAppInstaller_Dependencies.zip' } | Select-Object -First 1
+  $license = $release.assets | Where-Object { $_.name -like '*_License1.xml' } | Select-Object -First 1
+
+  if (-not $bundle -or -not $deps -or -not $license) {
+    throw 'Could not find all required WinGet release assets.'
+  }
+
+  $bundlePath = Join-Path $workDir $bundle.name
+  $depsZipPath = Join-Path $workDir $deps.name
+  $licensePath = Join-Path $workDir $license.name
+
+  Invoke-WebRequest -Uri $bundle.browser_download_url -OutFile $bundlePath
+  Invoke-WebRequest -Uri $deps.browser_download_url -OutFile $depsZipPath
+  Invoke-WebRequest -Uri $license.browser_download_url -OutFile $licensePath
+
+  Expand-Archive -Path $depsZipPath -DestinationPath $depsDir -Force
+
+  foreach ($arch in 'x86', 'x64') {
+    $archDir = Join-Path $depsDir $arch
+    if (Test-Path $archDir) {
+      Get-ChildItem -Path $archDir -File |
+        Where-Object { $_.Extension -in '.appx', '.msix' } |
+        ForEach-Object { Add-AppxPackage -Path $_.FullName }
+    }
+  }
+
+  Add-AppxProvisionedPackage -Online -PackagePath $bundlePath -LicensePath $licensePath | Out-Null
+
+  if (Get-Command winget -ErrorAction SilentlyContinue) {
+    winget source update
+  }
+} finally {
+  Remove-Item -Recurse -Force $workDir -ErrorAction SilentlyContinue
+}
+'@ | Set-Content -Path $wingetScript -Encoding UTF8
+
+  try {
+    if ($isAdmin) {
+      & powershell -NoProfile -ExecutionPolicy Bypass -File $wingetScript
+    } else {
+      $proc = Start-Process powershell -Verb RunAs -Wait -PassThru -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$wingetScript`""
+      if ($proc.ExitCode -ne 0) {
+        throw "WinGet install exited with code $($proc.ExitCode)."
+      }
+    }
+  } finally {
+    Remove-Item -Force $wingetScript -ErrorAction SilentlyContinue
+  }
+}
+
+if (-not (Get-Command scoop -ErrorAction SilentlyContinue) -and -not (Test-Path "$env:USERPROFILE\scoop\shims\scoop.cmd")) {
+  if ($isAdmin) {
+    Write-Warning 'Skipping Scoop install because this terminal is elevated. Re-run mise bootstrap non-admin to install Scoop.'
+  } else {
+    Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser -Force
+    Invoke-RestMethod -Uri https://get.scoop.sh | Invoke-Expression
+    scoop install git
+    scoop update
+  }
+}
+'''
+
 [bootstrap.packages]
 "winget:Brave.Brave" = "latest"
 "winget:Google.Chrome.EXE" = "latest"
@@ -73,6 +157,57 @@
 
 [tasks."winget:upgrade"]
 run = "winget upgrade --id Microsoft.AppInstaller --exact --accept-source-agreements --accept-package-agreements"
+
+[tasks."fnox:init"]
+run = 'git clone git@github.com:allhingeslost/secrets.git "$env:LOCALAPPDATA\fnox"'
+
+[tasks."fnox:pull"]
+run = 'git -C "$env:LOCALAPPDATA\fnox" pull --ff-only'
+
+[tasks."fnox:push"]
+run = '''
+cd "$env:LOCALAPPDATA\fnox"
+git add -A
+git commit -m (Get-Date -Format "'Sync:' MMM dd, yyyy 'at' h:mm tt")
+git push
+'''
+
+[tasks."clean:npm"]
+run = '''
+npm cache clean --force
+$npxDir = "$env:LocalAppData\npm-cache\_npx"
+if (Test-Path $npxDir) { Remove-Item -Recurse -Force $npxDir }
+'''
+
+[tasks."clean:pip"]
+run = '''
+if (Get-Command pip -ErrorAction SilentlyContinue) { pip cache purge 2>$null }
+exit 0
+'''
+
+[tasks."clean:cargo"]
+run = '''
+$cargoDir = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { "$env:USERPROFILE\.cargo" }
+@(
+  "$cargoDir\registry\cache"
+  "$cargoDir\registry\src"
+  "$cargoDir\git\db"
+  "$cargoDir\git\checkouts"
+) | Where-Object { Test-Path $_ } | Remove-Item -Recurse -Force
+'''
+
+[tasks."clean:elixir"]
+run = '''
+$hexDir = if ($env:HEX_HOME) { $env:HEX_HOME } else { "$env:USERPROFILE\.hex" }
+$mixDir = if ($env:MIX_INSTALL_DIR) { $env:MIX_INSTALL_DIR } else { "$env:LocalAppData\mix\Cache\installs" }
+$rebarDir = if ($env:REBAR_CACHE_DIR) { $env:REBAR_CACHE_DIR } else { "$env:LocalAppData\rebar3\Cache" }
+@(
+  "$hexDir\packages"
+  "$hexDir\cache.ets"
+  $mixDir
+  $rebarDir
+) | Where-Object { Test-Path $_ } | Remove-Item -Recurse -Force
+'''
 
 [tasks."clean:scoop"]
 run = [
