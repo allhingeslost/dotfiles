@@ -36,18 +36,3 @@ scoop install git
 scoop install git
 scoop update
 ```
-
-## 6. Import Packages
-
-Automatically restores `config`, adds `buckets`, and installs `apps` (latest versions):
-
-```powershell
-scoop import scoop.json
-```
-
-## 7. Verify
-
-```powershell
-scoop list
-scoop bucket list
-```

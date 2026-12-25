@@ -46,17 +46,3 @@ winget --version
 ```powershell
 winget source update
 ```
-
-## 7. Import Packages
-
-Unattended install (auto-accepts prompts and continues if a package is missing):
-
-```powershell
-winget import -i winget.json --accept-package-agreements --accept-source-agreements --ignore-unavailable
-```
-
-## 8. Verify
-
-```powershell
-winget list
-```
