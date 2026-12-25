@@ -1,88 +1,3 @@
-[settings]
-erlang.compile = false
-erlang.precompiled_os = "ubuntu-26.04"
-
-[bootstrap.apt.sources.sublime-text]
-uris = "https://download.sublimetext.com/"
-suites = "apt/stable/"
-key = "https://download.sublimetext.com/sublimehq-pub.gpg"
-fingerprint = "EBC733B78AAB352DC773BF857FE2FA12CF6E38F2"
-
-[bootstrap.packages]
-"apt:sublime-text" = "latest"
-
-"winget:Brave.Brave" = "latest"
-"winget:Google.Chrome.EXE" = "latest"
-"winget:Guru3D.RTSS" = "latest"
-"winget:JetBrains.Toolbox" = "latest"
-"winget:Microsoft.Coreutils" = "latest"
-"winget:Microsoft.DotNet.DesktopRuntime.8" = "latest"
-"winget:Microsoft.DotNet.Native.Runtime" = "latest"
-"winget:Microsoft.EdgeWebView2Runtime" = "latest"
-"winget:Microsoft.PowerShell" = "latest"
-"winget:Microsoft.UI.Xaml.2.8" = "latest"
-"winget:Microsoft.VCLibs.14" = "latest"
-"winget:Microsoft.VCLibs.Desktop.14" = "latest"
-"winget:Microsoft.VCRedist.2015+.x64" = "latest"
-"winget:Microsoft.VCRedist.2015+.x86" = "latest"
-"winget:Microsoft.VisualStudio.Community" = "latest"
-"winget:Microsoft.VisualStudioCode" = "latest"
-"winget:Microsoft.WindowsAppRuntime.1.8" = "latest"
-"winget:Microsoft.WindowsTerminal" = "latest"
-"winget:Microsoft.WSL" = "latest"
-"winget:Nvidia.PhysX" = "latest"
-"winget:Readdle.Spark" = "latest"
-"winget:Sandboxie.Plus" = "latest"
-"winget:TaskSlinger.TaskSlinger" = "latest"
-"winget:Voidstar.FilePilot" = "latest"
-"winget:Wacom.WacomTabletDriver" = "latest"
-"winget:WinFsp.WinFsp" = "latest"
-
-"scoop:7zip" = "latest"
-"scoop:extras/abdownloadmanager" = "latest"
-"scoop:extras/audacity" = "latest"
-"scoop:extras/blender" = "latest"
-"scoop:extras/crystaldiskinfo" = "latest"
-"scoop:dark" = "latest"
-"scoop:extras/everything" = "latest"
-"scoop:extras/everythingtoolbar" = "latest"
-"scoop:ffmpeg" = "latest"
-"scoop:extras/flow-launcher" = "latest"
-"scoop:extras/foobar2000" = "latest"
-"scoop:extras/foobar2000-encoders" = "latest"
-"scoop:git" = "latest"
-"scoop:git-lfs" = "latest"
-"scoop:extras/godot" = "latest"
-"scoop:extras/godot-mono" = "latest"
-"scoop:extras/handbrake" = "latest"
-"scoop:extras/handy" = "latest"
-"scoop:extras/hwmonitor" = "latest"
-"scoop:extras/imageglass" = "latest"
-"scoop:innounp" = "latest"
-"scoop:extras/krita" = "latest"
-"scoop:extras/lunacy" = "latest"
-"scoop:extras/mpv" = "latest"
-"scoop:extras/nilesoft-shell" = "latest"
-"scoop:extras/nsis" = "latest"
-"scoop:extras/playnite" = "latest"
-"scoop:games/ppsspp" = "latest"
-"scoop:extras/psfzf" = "latest"
-"scoop:extras/qbittorrent" = "latest"
-"scoop:versions/raddebugger-alpha" = "latest"
-"scoop:extras/renamer" = "latest"
-"scoop:nonportable/resilio-sync-np" = "latest"
-"scoop:extras/responsively" = "latest"
-"scoop:extras/revouninstaller" = "latest"
-"scoop:extras/rufus" = "latest"
-"scoop:scoop-search" = "latest"
-"scoop:extras/sharex" = "latest"
-"scoop:extras/sublime-text" = "latest"
-"scoop:extras/tableplus" = "latest"
-"scoop:extras/unigetui" = "latest"
-"scoop:games/vita3k" = "latest"
-"scoop:extras/yaak" = "latest"
-"scoop:extras/zed" = "latest"
-
 [tool_alias]
 codewhale = "github:codewhale-hq/Codewhale"
 gh-dash = "github:dlvhdr/gh-dash"
@@ -151,10 +66,6 @@ zellij = "latest"
 zig = "latest"
 zoxide = "latest"
 
-[tasks."winget:upgrade"]
-run = "true"
-run_windows = "winget upgrade --id Microsoft.AppInstaller --exact --accept-source-agreements --accept-package-agreements"
-
 [tasks."fnox:init"]
 run = "git clone git@github.com:allhingeslost/secrets.git ~/.config/fnox"
 run_windows = 'powershell -NoProfile -Command "git clone git@github.com:allhingeslost/secrets.git $env:LOCALAPPDATA/fnox"'
@@ -196,13 +107,6 @@ depends = ["clean:*"]
 run = [
   "mise -y prune",
   "mise cache clear",
-]
-
-[tasks."clean:scoop"]
-run = "true"
-run_windows = [
-  "scoop cache rm *",
-  "scoop cleanup *",
 ]
 
 [tasks."clean:go"]
@@ -271,15 +175,3 @@ run_windows = [
   'rmdir /s /q "%LocalAppData%\mix\Cache\installs" 2>nul || ver >nul',
   'rmdir /s /q "%LocalAppData%\rebar3\Cache" 2>nul || ver >nul',
 ]
-
-[tasks."clean:wslc"]
-run = "true"
-run_windows = [
-  "wslc container prune -f",
-  "wslc image prune -f",
-  "wslc network prune -f",
-]
-
-[tasks."clean:podman"]
-run = "podman system prune -af"
-run_windows = "ver >nul"
