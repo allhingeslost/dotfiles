@@ -166,12 +166,13 @@ function Invoke-Step($name) {
 Invoke-Step 'ssh:keygen'
 Invoke-Step 'ssh:agent'
 Invoke-Step 'ssh:copy'
-Read-Host 'Add the key at https://github.com/settings/ssh/new, then press Enter to continue' | Out-Null
+Read-Host 'Add the key to GitHub, Tangled, and Codeberg, then press Enter to continue' | Out-Null
 Invoke-Step 'ssh:git'
 Invoke-Step 'ssh:test'
 '''
 
 [tasks."ssh:keygen"]
+hide = true
 interactive = true
 run = '''
 $keyPath = "$env:USERPROFILE\.ssh\id_ed25519"
@@ -187,6 +188,7 @@ ssh-keygen -t ed25519 -C $email -f $keyPath
 '''
 
 [tasks."ssh:agent"]
+hide = true
 interactive = true
 run = '''
 $svc = Get-Service -Name ssh-agent
@@ -206,6 +208,7 @@ C:\Windows\System32\OpenSSH\ssh-add.exe "$env:USERPROFILE\.ssh\id_ed25519"
 '''
 
 [tasks."ssh:copy"]
+hide = true
 run = '''
 $pubKey = "$env:USERPROFILE\.ssh\id_ed25519.pub"
 if (-not (Test-Path $pubKey)) {
@@ -213,13 +216,18 @@ if (-not (Test-Path $pubKey)) {
 }
 Get-Content $pubKey | clip
 Write-Host 'Public key copied to clipboard.'
-Write-Host 'Add it at: https://github.com/settings/ssh/new'
+Write-Host 'Add it at:'
+Write-Host '  GitHub   : https://github.com/settings/ssh/new'
+Write-Host '  Tangled  : https://tangled.org/settings/keys/new'
+Write-Host '  Codeberg : https://codeberg.org/user/settings/keys'
 '''
 
 [tasks."ssh:git"]
+hide = true
 run = 'git config --global core.sshCommand "C:/Windows/System32/OpenSSH/ssh.exe"'
 
 [tasks."ssh:test"]
+hide = true
 interactive = true
 run = '''
 C:\Windows\System32\OpenSSH\ssh.exe -T git@github.com
@@ -227,7 +235,67 @@ if ($LASTEXITCODE -eq 1) { exit 0 }
 exit $LASTEXITCODE
 '''
 
+[tasks."ssh:reset"]
+interactive = true
+run = '''
+$ErrorActionPreference = 'Stop'
+$keyPath = "$env:USERPROFILE\.ssh\id_ed25519"
+$pubPath = "$keyPath.pub"
+$sshAdd  = 'C:\Windows\System32\OpenSSH\ssh-add.exe'
+
+Write-Host 'Current SSH state:'
+Write-Host "  Private key : $(if (Test-Path $keyPath) { $keyPath } else { '(not found)' })"
+Write-Host "  Public key  : $(if (Test-Path $pubPath) { $pubPath } else { '(not found)' })"
+$gitSsh = git config --global --get core.sshCommand
+Write-Host "  git sshCmd  : $(if ($gitSsh) { $gitSsh } else { '(not set)' })"
+
+$svc = Get-Service -Name ssh-agent -ErrorAction SilentlyContinue
+$agentRunning = ($svc -and $svc.Status -eq 'Running')
+if ($agentRunning) {
+  Write-Host '  Loaded keys :'
+  & $sshAdd -l
+} else {
+  Write-Host '  ssh-agent   : (not running)'
+}
+
+Write-Host ''
+$confirm = Read-Host 'Type RESET to remove id_ed25519 from ssh-agent and delete the key pair'
+if ($confirm -cne 'RESET') {
+  Write-Host 'Cancelled.'
+  exit 0
+}
+
+# Remove from ssh-agent BEFORE deleting the file so -d can read the key
+if ($agentRunning -and (Test-Path $keyPath)) {
+  $prev = $ErrorActionPreference
+  $ErrorActionPreference = 'Continue'
+  & $sshAdd -d $keyPath
+  $ErrorActionPreference = $prev
+}
+
+foreach ($f in $keyPath, $pubPath) {
+  if (Test-Path $f) {
+    Remove-Item -Path $f -Force
+    Write-Host "Deleted $f"
+  }
+}
+
+Write-Host ''
+Write-Host 'Note: Remember to delete the old public key from:'
+Write-Host '  GitHub   : https://github.com/settings/keys'
+Write-Host '  Tangled  : https://tangled.org/settings/keys'
+Write-Host '  Codeberg : https://codeberg.org/user/settings/keys'
+Write-Host ''
+
+$recreate = Read-Host 'Run ssh:setup now to generate a new key? (y/N)'
+if ($recreate -match '^[Yy]$') {
+  mise run ssh:setup
+  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+}
+'''
+
 [tasks."chezmoi:init"]
+hide = true
 interactive = true
 run = '''
 $env:GIT_SSH_COMMAND = 'C:/Windows/System32/OpenSSH/ssh.exe'
@@ -235,6 +303,7 @@ chezmoi init git@github.com:allhingeslost/dotfiles.git
 '''
 
 [tasks.winutil]
+hide = true
 run = '''
 $cmd = "irm 'https://christitus.com/win' | iex"
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
@@ -246,6 +315,7 @@ if ($isAdmin) {
 '''
 
 [tasks."edge:uninstall"]
+hide = true
 run = '''
 winget list --id Microsoft.Edge --exact --source winget --accept-source-agreements | Out-Null
 if ($LASTEXITCODE -ne 0) {
@@ -256,6 +326,7 @@ winget uninstall --id Microsoft.Edge --exact --source winget --accept-source-agr
 '''
 
 [tasks."search:disable"]
+hide = true
 run = '''
 $svc = Get-Service -Name WSearch -ErrorAction SilentlyContinue
 if (-not $svc) {
@@ -281,6 +352,10 @@ Write-Host 'Windows Search indexing (WSearch) stopped and disabled.'
 '''
 
 [tasks."naut:install"]
+hide = true
+alias = "naut:update"
+
+[tasks."naut:update"]
 run = '''
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'

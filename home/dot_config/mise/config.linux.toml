@@ -52,12 +52,14 @@ mise run ssh:test
 '''
 
 [tasks."ssh:git"]
+hide = true
 run = '''
 command -v ssh.exe >/dev/null 2>&1 || { echo "ssh.exe not found (WSL2 only)." >&2; exit 1; }
 git config --global core.sshCommand "ssh.exe"
 '''
 
 [tasks."ssh:aliases"]
+hide = true
 run = '''
 command -v ssh.exe >/dev/null 2>&1 || { echo "ssh.exe not found (WSL2 only)." >&2; exit 1; }
 touch "$HOME/.bashrc"
@@ -68,6 +70,7 @@ echo "Done. Run: source ~/.bashrc"
 '''
 
 [tasks."ssh:test"]
+hide = true
 interactive = true
 run = '''
 command -v ssh.exe >/dev/null 2>&1 || { echo "ssh.exe not found (WSL2 only)." >&2; exit 1; }
@@ -80,7 +83,22 @@ fi
 exit "$status"
 '''
 
+[tasks."ssh:reset"]
+interactive = true
+run = '''
+set -e
+echo "WSL2 shares your Windows SSH key via ssh.exe."
+echo "To delete/replace the key itself, run 'mise run ssh:reset' on Windows."
+echo
+read -r -p "Unset global git core.sshCommand in WSL2? (y/N) " ans
+if [[ "$ans" =~ ^[Yy]$ ]]; then
+  git config --global --unset core.sshCommand || true
+  echo "Unset core.sshCommand."
+fi
+'''
+
 [tasks."chezmoi:init"]
+hide = true
 interactive = true
 run = '''
 if command -v ssh.exe >/dev/null 2>&1; then
@@ -89,6 +107,20 @@ else
   chezmoi init git@github.com:allhingeslost/dotfiles.git
 fi
 '''
+
+[tasks."blesh:install"]
+hide = true
+run = '''
+set -e
+dir="$HOME/.local/src/ble.sh"
+if [ ! -d "$dir/.git" ]; then
+  git clone --recursive --depth 1 --shallow-submodules https://github.com/akinomyoga/ble.sh.git "$dir"
+fi
+make -C "$dir" install PREFIX="$HOME/.local"
+'''
+
+[tasks."blesh:update"]
+run = 'bash "$HOME/.local/share/blesh/ble.sh" --update'
 
 [tasks."fnox:init"]
 run = "git clone git@github.com:allhingeslost/secrets.git ~/.config/fnox"
