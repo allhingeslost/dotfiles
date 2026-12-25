@@ -114,6 +114,7 @@ run = '''
 set -e
 dir="$HOME/.local/src/ble.sh"
 if [ ! -d "$dir/.git" ]; then
+  rm -rf "$dir"
   git clone --recursive --depth 1 --shallow-submodules https://github.com/akinomyoga/ble.sh.git "$dir"
 fi
 make -C "$dir" install PREFIX="$HOME/.local"
