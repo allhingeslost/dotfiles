@@ -155,6 +155,223 @@ if (-not (Get-Command scoop -ErrorAction SilentlyContinue) -and -not (Test-Path 
 "scoop:extras/yaak" = "latest"
 "scoop:extras/zed" = "latest"
 
+[tasks."ssh:setup"]
+interactive = true
+run = '''
+function Invoke-Step($name) {
+  mise run $name
+  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+}
+
+Invoke-Step 'ssh:keygen'
+Invoke-Step 'ssh:agent'
+Invoke-Step 'ssh:copy'
+Read-Host 'Add the key at https://github.com/settings/ssh/new, then press Enter to continue' | Out-Null
+Invoke-Step 'ssh:git'
+Invoke-Step 'ssh:test'
+'''
+
+[tasks."ssh:keygen"]
+interactive = true
+run = '''
+$keyPath = "$env:USERPROFILE\.ssh\id_ed25519"
+if (Test-Path $keyPath) {
+  Write-Host "Key already exists at $keyPath — skipping."
+  exit 0
+}
+$email = Read-Host 'Email for SSH key'
+if ([string]::IsNullOrWhiteSpace($email)) {
+  throw 'Email cannot be empty.'
+}
+ssh-keygen -t ed25519 -C $email -f $keyPath
+'''
+
+[tasks."ssh:agent"]
+interactive = true
+run = '''
+$svc = Get-Service -Name ssh-agent
+if ($svc.StartType -ne 'Automatic' -or $svc.Status -ne 'Running') {
+  $cmd = 'Get-Service -Name ssh-agent | Set-Service -StartupType Automatic; Start-Service ssh-agent'
+  $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+  if ($isAdmin) {
+    Invoke-Expression $cmd
+  } else {
+    $proc = Start-Process powershell -Verb RunAs -Wait -PassThru -ArgumentList '-NoProfile', '-Command', "`"$cmd`""
+    if ($proc.ExitCode -ne 0) {
+      throw "Failed to enable/start ssh-agent (exit code $($proc.ExitCode))."
+    }
+  }
+}
+C:\Windows\System32\OpenSSH\ssh-add.exe "$env:USERPROFILE\.ssh\id_ed25519"
+'''
+
+[tasks."ssh:copy"]
+run = '''
+$pubKey = "$env:USERPROFILE\.ssh\id_ed25519.pub"
+if (-not (Test-Path $pubKey)) {
+  throw "Public key not found at $pubKey. Run 'mise run ssh:keygen' first."
+}
+Get-Content $pubKey | clip
+Write-Host 'Public key copied to clipboard.'
+Write-Host 'Add it at: https://github.com/settings/ssh/new'
+'''
+
+[tasks."ssh:git"]
+run = 'git config --global core.sshCommand "C:/Windows/System32/OpenSSH/ssh.exe"'
+
+[tasks."ssh:test"]
+interactive = true
+run = '''
+C:\Windows\System32\OpenSSH\ssh.exe -T git@github.com
+if ($LASTEXITCODE -eq 1) { exit 0 }
+exit $LASTEXITCODE
+'''
+
+[tasks."chezmoi:init"]
+interactive = true
+run = '''
+$env:GIT_SSH_COMMAND = 'C:/Windows/System32/OpenSSH/ssh.exe'
+chezmoi init git@github.com:allhingeslost/dotfiles.git
+'''
+
+[tasks.winutil]
+run = '''
+$cmd = "irm 'https://christitus.com/win' | iex"
+$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+if ($isAdmin) {
+  Invoke-Expression $cmd
+} else {
+  Start-Process powershell -Verb RunAs -ArgumentList '-NoProfile', '-Command', "`"$cmd`""
+}
+'''
+
+[tasks."edge:uninstall"]
+run = '''
+winget list --id Microsoft.Edge --exact --source winget --accept-source-agreements | Out-Null
+if ($LASTEXITCODE -ne 0) {
+  Write-Host 'Microsoft Edge is already uninstalled.'
+  exit 0
+}
+winget uninstall --id Microsoft.Edge --exact --source winget --accept-source-agreements
+'''
+
+[tasks."search:disable"]
+run = '''
+$svc = Get-Service -Name WSearch -ErrorAction SilentlyContinue
+if (-not $svc) {
+  Write-Host 'WSearch service not found.'
+  exit 0
+}
+if ($svc.StartType -eq 'Disabled' -and $svc.Status -eq 'Stopped') {
+  Write-Host 'Windows Search indexing (WSearch) is already stopped and disabled.'
+  exit 0
+}
+
+$cmd = "Stop-Service -Name WSearch -Force -ErrorAction SilentlyContinue; Set-Service -Name WSearch -StartupType Disabled"
+$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+if ($isAdmin) {
+  Invoke-Expression $cmd
+} else {
+  $proc = Start-Process powershell -Verb RunAs -Wait -PassThru -ArgumentList '-NoProfile', '-Command', "`"$cmd`""
+  if ($proc.ExitCode -ne 0) {
+    throw "Failed to disable WSearch (exit code $($proc.ExitCode))."
+  }
+}
+Write-Host 'Windows Search indexing (WSearch) stopped and disabled.'
+'''
+
+[tasks."naut:install"]
+run = '''
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+
+$pageUrl      = 'https://antovsky.itch.io/naut'
+$installDir   = "$env:LOCALAPPDATA\Naut"
+$targetExe    = Join-Path $installDir 'Naut.exe'
+$shortcutPath = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Naut.lnk"
+$tmpExe       = Join-Path $env:TEMP 'Naut.exe'
+
+function Get-CsrfToken([string]$html) {
+  if ($html -match '<meta[^>]+name=["'']csrf_token["''][^>]+value=["'']([^"'']+)["'']') { return $Matches[1] }
+  if ($html -match '<meta[^>]+value=["'']([^"'']+)["''][^>]+name=["'']csrf_token["'']') { return $Matches[1] }
+  throw "Could not find csrf_token. Download manually from $pageUrl"
+}
+
+if (Get-Process -Name 'Naut' -ErrorAction SilentlyContinue) {
+  throw 'Naut is currently running. Close it first so Naut.exe can be replaced.'
+}
+
+try {
+  Write-Host '1. Fetching game page...'
+  $gamePage = Invoke-WebRequest -Uri $pageUrl -SessionVariable itch -UseBasicParsing
+  $csrf1 = Get-CsrfToken $gamePage.Content
+
+  Write-Host '2. Requesting download page...'
+  $dlPageResp = Invoke-RestMethod -Method Post -Uri "$pageUrl/download_url" -WebSession $itch `
+    -ContentType 'application/x-www-form-urlencoded' `
+    -Body "csrf_token=$([Uri]::EscapeDataString($csrf1))"
+  if (-not $dlPageResp.url) { throw "No download page URL returned. Download manually from $pageUrl" }
+
+  Write-Host '3. Finding Naut.exe upload...'
+  $dlPage = Invoke-WebRequest -Uri $dlPageResp.url -WebSession $itch -UseBasicParsing
+  $csrf2 = Get-CsrfToken $dlPage.Content
+
+  $uploadId = $null
+  $fileName = $null
+  foreach ($chunk in ($dlPage.Content -split '(?=<div[^>]*class="[^"]*\bupload\b)')) {
+    if ($chunk -match 'data-upload_id="(\d+)"') {
+      $id = $Matches[1]
+      $name = if ($chunk -match 'class="name"[^>]*title="([^"]+)"') { $Matches[1] }
+              elseif ($chunk -match '>([^<>]*\.exe)<') { $Matches[1].Trim() }
+              else { '(unknown)' }
+      if ($name -match '(?i)\.exe$') {
+        $uploadId = $id
+        $fileName = $name
+        break
+      }
+    }
+  }
+  if (-not $uploadId) { throw "Could not find a .exe upload. Download manually from $pageUrl" }
+
+  Write-Host "4. Downloading $fileName (id=$uploadId)..."
+  $fileResp = Invoke-RestMethod -Method Post -Uri "$pageUrl/file/$uploadId`?source=game_download" -WebSession $itch `
+    -Headers @{ Referer = $dlPageResp.url } `
+    -ContentType 'application/x-www-form-urlencoded' `
+    -Body "csrf_token=$([Uri]::EscapeDataString($csrf2))"
+  if (-not $fileResp.url) { throw "No CDN URL returned. Download manually from $pageUrl" }
+
+  Invoke-WebRequest -Uri $fileResp.url -OutFile $tmpExe -UseBasicParsing
+
+  # Verify PE header (MZ) before replacing an existing install
+  $fs = [System.IO.File]::OpenRead($tmpExe)
+  try {
+    $isExe = ($fs.Length -ge 2 -and $fs.ReadByte() -eq 0x4D -and $fs.ReadByte() -eq 0x5A)
+  } finally {
+    $fs.Dispose()
+  }
+  if (-not $isExe) { throw "Downloaded file is not a valid Windows executable. Download manually from $pageUrl" }
+
+  $action = if (Test-Path $targetExe) { 'Updated' } else { 'Installed' }
+  New-Item -ItemType Directory -Force -Path $installDir | Out-Null
+  Move-Item -Path $tmpExe -Destination $targetExe -Force
+
+  New-Item -ItemType Directory -Force -Path (Split-Path $shortcutPath -Parent) | Out-Null
+  $wsh = New-Object -ComObject WScript.Shell
+  $shortcut = $wsh.CreateShortcut($shortcutPath)
+  $shortcut.TargetPath = $targetExe
+  $shortcut.WorkingDirectory = $installDir
+  $shortcut.IconLocation = "$targetExe,0"
+  $shortcut.Description = 'Naut Calculator'
+  $shortcut.Save()
+
+  $sizeMB = [math]::Round((Get-Item $targetExe).Length / 1MB, 2)
+  Write-Host "$action Naut ($sizeMB MB) at $targetExe"
+  Write-Host "Shortcut ready at $shortcutPath"
+} finally {
+  Remove-Item -Force $tmpExe -ErrorAction SilentlyContinue
+}
+'''
+
 [tasks."winget:upgrade"]
 run = "winget upgrade --id Microsoft.AppInstaller --exact --accept-source-agreements --accept-package-agreements"
 

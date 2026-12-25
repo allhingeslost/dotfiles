@@ -38,6 +38,58 @@ submodules = true
 [bootstrap.hooks.post-repos]
 run = 'make -C "$HOME/.local/src/ble.sh" install PREFIX="$HOME/.local"'
 
+[tasks."ssh:setup"]
+interactive = true
+run = '''
+set -e
+if ! command -v ssh.exe >/dev/null 2>&1; then
+  echo "ssh.exe not found — these tasks are for WSL2 Ubuntu." >&2
+  exit 1
+fi
+mise run ssh:git
+mise run ssh:aliases
+mise run ssh:test
+'''
+
+[tasks."ssh:git"]
+run = '''
+command -v ssh.exe >/dev/null 2>&1 || { echo "ssh.exe not found (WSL2 only)." >&2; exit 1; }
+git config --global core.sshCommand "ssh.exe"
+'''
+
+[tasks."ssh:aliases"]
+run = '''
+command -v ssh.exe >/dev/null 2>&1 || { echo "ssh.exe not found (WSL2 only)." >&2; exit 1; }
+touch "$HOME/.bashrc"
+for line in "alias ssh='ssh.exe'" "alias ssh-add='ssh-add.exe'"; do
+  grep -qxF "$line" "$HOME/.bashrc" || echo "$line" >> "$HOME/.bashrc"
+done
+echo "Done. Run: source ~/.bashrc"
+'''
+
+[tasks."ssh:test"]
+interactive = true
+run = '''
+command -v ssh.exe >/dev/null 2>&1 || { echo "ssh.exe not found (WSL2 only)." >&2; exit 1; }
+set +e
+ssh.exe -T git@github.com
+status=$?
+if [ "$status" -eq 1 ]; then
+  exit 0
+fi
+exit "$status"
+'''
+
+[tasks."chezmoi:init"]
+interactive = true
+run = '''
+if command -v ssh.exe >/dev/null 2>&1; then
+  GIT_SSH_COMMAND="ssh.exe" chezmoi init git@github.com:allhingeslost/dotfiles.git
+else
+  chezmoi init git@github.com:allhingeslost/dotfiles.git
+fi
+'''
+
 [tasks."fnox:init"]
 run = "git clone git@github.com:allhingeslost/secrets.git ~/.config/fnox"
 
