@@ -1,3 +1,5 @@
+# Winget Setup 
+
 ## 1. Download
 
 From [microsoft/winget-cli releases](https://github.com/microsoft/winget-cli/releases), download:

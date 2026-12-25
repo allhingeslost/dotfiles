@@ -1,3 +1,5 @@
+# Scoop Setup
+
 ## 1. Set Execution Policy
 
 Open **PowerShell (non-admin)** and run:
