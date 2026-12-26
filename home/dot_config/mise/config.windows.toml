@@ -428,7 +428,7 @@ def get-csrf [html: string] {
 
 def merge-cookies [current: record, headers: table] {
   $headers
-  | where { ($in.name | str downcase) == 'set-cookie' }
+  | where { ($in.name | str lowercase) == 'set-cookie' }
   | reduce --fold $current {|h, acc|
       let kv = ($h.value | split row ';' | first | str trim)
       let idx = ($kv | str index-of '=')
@@ -459,7 +459,7 @@ try {
     http post -f -t application/x-www-form-urlencoded
       --headers { Cookie: (cookie-hdr $cookies) }
       $"($page_url)/download_url"
-      ({ csrf_token: $csrf1 } | url build-query)
+      { csrf_token: $csrf1 }
   )
   $cookies = (merge-cookies $cookies $dl_url_resp.headers.response)
   let dl_page_url = ($dl_url_resp.body.url? | default '')
@@ -498,7 +498,7 @@ try {
     http post -f -t application/x-www-form-urlencoded
       --headers { Cookie: (cookie-hdr $cookies), Referer: $dl_page_url }
       $"($page_url)/file/($exe.id)?source=game_download"
-      ({ csrf_token: $csrf2 } | url build-query)
+      { csrf_token: $csrf2 }
   )
   let cdn_url = ($file_resp.body.url? | default '')
   if ($cdn_url | is-empty) {
