@@ -661,7 +661,6 @@ if ($mirrors.Count -gt 0) {
 [tasks."jj:clone"]
 interactive = true
 dir = "{{ cwd }}"
-description = "Clone a repo with jj and optionally configure multi-remote push"
 run = '''
 $ErrorActionPreference = 'Stop'
 
