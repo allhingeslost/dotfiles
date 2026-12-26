@@ -166,6 +166,307 @@ make -C "$dir" install PREFIX="$HOME/.local"
 [tasks."blesh:update"]
 run = 'bash "$HOME/.local/share/blesh/ble.sh" --update'
 
+[tasks."git:clone"]
+interactive = true
+dir = "{{ cwd }}"
+description = "Clone a repo via SSH and optionally configure push mirrors"
+run = '''
+set -eu
+
+git_ssh_url() {
+  host="$1"
+  slug=$(printf '%s' "$2" | sed 's#^/*##; s#/*$##')
+  base=$(printf '%s' "$slug" | sed 's/\.git$//')
+  case "$host" in
+    github)   printf 'git@github.com:%s.git' "$base" ;;
+    codeberg) printf 'git@codeberg.org:%s.git' "$base" ;;
+    gitlab)   printf 'git@gitlab.com:%s.git' "$base" ;;
+    tangled)
+      case "$slug" in
+        did:*) printf 'git@tangled.org:%s' "$slug" ;;
+        *)     printf 'git@tangled.org:%s' "$base" ;;
+      esac
+      ;;
+  esac
+}
+
+gum style --bold --border rounded --border-foreground 212 --padding "0 1" "Git Clone + Push Mirrors"
+
+# 1. Pick primary host
+primary=$(gum choose --header "Select primary host to clone from:" github codeberg tangled gitlab) || {
+  gum log --level warn "Cancelled."
+  exit 0
+}
+
+# 2. Ask for username/reponame
+if [ "$primary" = "tangled" ]; then
+  placeholder="e.g. handle.tngl.sh/repo or did:plc:... (Esc to cancel)"
+else
+  placeholder="e.g. username/reponame (Esc to cancel)"
+fi
+primary_slug=$(gum input --header "Repository on $primary" --placeholder "$placeholder") || {
+  gum log --level warn "Cancelled."
+  exit 0
+}
+primary_slug=$(printf '%s' "$primary_slug" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//; s#^/*##; s#/*$##')
+if [ -z "$primary_slug" ]; then
+  gum log --level error "Repository cannot be empty."
+  exit 1
+fi
+case "$primary_slug" in
+  */*) ;;
+  did:*)
+    if [ "$primary" != "tangled" ]; then
+      gum log --level error "Expected 'username/reponame' format."
+      exit 1
+    fi
+    ;;
+  *)
+    gum log --level error "Expected 'username/reponame' format."
+    exit 1
+    ;;
+esac
+
+primary_url=$(git_ssh_url "$primary" "$primary_slug")
+base_slug=$(printf '%s' "$primary_slug" | sed 's/\.git$//')
+repo_dir=$(basename "$base_slug")
+
+if [ -e "$repo_dir" ]; then
+  gum log --level error "Folder '$repo_dir' already exists in $(pwd)."
+  exit 1
+fi
+
+# 3. Optionally pick up to 3 outgoing push mirrors (Enter defaults to No)
+selected_mirrors=""
+if gum confirm --default=false --affirmative "Yes" --negative "No, clone only" "Add outgoing push mirrors?"; then
+  choices=""
+  for h in github codeberg tangled gitlab; do
+    [ "$h" = "$primary" ] || choices="${choices}${choices:+ }$h"
+  done
+  # shellcheck disable=SC2086
+  selected_mirrors=$(gum choose --no-limit --limit 3 --header "Select outgoing push mirrors (Space to toggle, Enter to continue):" $choices) || {
+    gum log --level warn "Cancelled."
+    exit 0
+  }
+fi
+
+# 4. Ask for slug per mirror
+mirror_urls=""
+for m in $selected_mirrors; do
+  case "$primary_slug" in
+    did:*) default_slug="" ;;
+    *)     default_slug="$base_slug" ;;
+  esac
+  if [ "$m" = "tangled" ]; then
+    m_placeholder="handle.tngl.sh/repo or did:plc:..."
+  else
+    m_placeholder="username/reponame"
+  fi
+  if ! m_slug=$(gum input --header "Mirror repo on $m (Enter keeps default, Esc skips)" --value "$default_slug" --placeholder "$m_placeholder"); then
+    gum log --level warn "Skipped mirror: $m"
+    continue
+  fi
+  m_slug=$(printf '%s' "$m_slug" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//; s#^/*##; s#/*$##')
+  if [ -z "$m_slug" ]; then
+    gum log --level warn "Empty slug — skipped mirror: $m"
+    continue
+  fi
+  m_url=$(git_ssh_url "$m" "$m_slug")
+  mirror_urls="${mirror_urls}${mirror_urls:+ }${m_url}"
+done
+
+# 5. Summary & confirm
+printf '\n'
+summary=$(printf 'Folder : %s/%s\nFetch  : %s\nPush   : %s' "$(pwd)" "$repo_dir" "$primary_url" "$primary_url")
+for u in $mirror_urls; do
+  summary=$(printf '%s\nPush   : %s' "$summary" "$u")
+done
+gum style --border rounded --border-foreground 214 --padding "0 1" "$summary"
+printf '\n'
+
+if ! gum confirm --affirmative "Clone now" --negative "Cancel" "Proceed?"; then
+  gum log --level warn "Cancelled."
+  exit 0
+fi
+
+# 6. Clone & configure push URLs
+git clone "$primary_url" "$repo_dir"
+
+if [ -n "$mirror_urls" ]; then
+  git -C "$repo_dir" remote set-url --add --push origin "$primary_url"
+  for u in $mirror_urls; do
+    git -C "$repo_dir" remote set-url --add --push origin "$u"
+  done
+fi
+
+printf '\n'
+gum log --level info "Cloned into '$repo_dir'. Configured remotes:"
+git -C "$repo_dir" remote -v
+if [ -n "$mirror_urls" ]; then
+  gum log --level info "Create the empty mirror repo(s) before running 'git push'."
+fi
+'''
+
+[tasks."jj:clone"]
+interactive = true
+dir = "{{ cwd }}"
+description = "Clone a repo with jj and optionally configure multi-remote push"
+run = '''
+set -eu
+
+git_ssh_url() {
+  host="$1"
+  slug=$(printf '%s' "$2" | sed 's#^/*##; s#/*$##')
+  base=$(printf '%s' "$slug" | sed 's/\.git$//')
+  case "$host" in
+    github)   printf 'git@github.com:%s.git' "$base" ;;
+    codeberg) printf 'git@codeberg.org:%s.git' "$base" ;;
+    gitlab)   printf 'git@gitlab.com:%s.git' "$base" ;;
+    tangled)
+      case "$slug" in
+        did:*) printf 'git@tangled.org:%s' "$slug" ;;
+        *)     printf 'git@tangled.org:%s' "$base" ;;
+      esac
+      ;;
+  esac
+}
+
+gum style --bold --border rounded --border-foreground 212 --padding "0 1" "jj Git Clone + Push Mirrors"
+
+# 1. Pick primary host
+primary=$(gum choose --header "Select primary host to clone from:" github codeberg tangled gitlab) || {
+  gum log --level warn "Cancelled."
+  exit 0
+}
+
+# 2. Ask for username/reponame
+if [ "$primary" = "tangled" ]; then
+  placeholder="e.g. handle.tngl.sh/repo or did:plc:... (Esc to cancel)"
+else
+  placeholder="e.g. username/reponame (Esc to cancel)"
+fi
+primary_slug=$(gum input --header "Repository on $primary" --placeholder "$placeholder") || {
+  gum log --level warn "Cancelled."
+  exit 0
+}
+primary_slug=$(printf '%s' "$primary_slug" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//; s#^/*##; s#/*$##')
+if [ -z "$primary_slug" ]; then
+  gum log --level error "Repository cannot be empty."
+  exit 1
+fi
+case "$primary_slug" in
+  */*) ;;
+  did:*)
+    if [ "$primary" != "tangled" ]; then
+      gum log --level error "Expected 'username/reponame' format."
+      exit 1
+    fi
+    ;;
+  *)
+    gum log --level error "Expected 'username/reponame' format."
+    exit 1
+    ;;
+esac
+
+primary_url=$(git_ssh_url "$primary" "$primary_slug")
+base_slug=$(printf '%s' "$primary_slug" | sed 's/\.git$//')
+repo_dir=$(basename "$base_slug")
+
+if [ -e "$repo_dir" ]; then
+  gum log --level error "Folder '$repo_dir' already exists in $(pwd)."
+  exit 1
+fi
+
+# 3. Optionally pick up to 3 push mirror remotes (Enter defaults to No)
+selected_mirrors=""
+if gum confirm --default=false --affirmative "Yes" --negative "No, clone only" "Add outgoing push mirror remotes?"; then
+  choices=""
+  for h in github codeberg tangled gitlab; do
+    [ "$h" = "$primary" ] || choices="${choices}${choices:+ }$h"
+  done
+  # shellcheck disable=SC2086
+  selected_mirrors=$(gum choose --no-limit --limit 3 --header "Select push mirror remotes (Space to toggle, Enter to continue):" $choices) || {
+    gum log --level warn "Cancelled."
+    exit 0
+  }
+fi
+
+# 4. Ask for slug per mirror
+mirror_entries=""
+mirror_names=""
+for m in $selected_mirrors; do
+  case "$primary_slug" in
+    did:*) default_slug="" ;;
+    *)     default_slug="$base_slug" ;;
+  esac
+  if [ "$m" = "tangled" ]; then
+    m_placeholder="handle.tngl.sh/repo or did:plc:..."
+  else
+    m_placeholder="username/reponame"
+  fi
+  if ! m_slug=$(gum input --header "Mirror repo on $m (Enter keeps default, Esc skips)" --value "$default_slug" --placeholder "$m_placeholder"); then
+    gum log --level warn "Skipped mirror: $m"
+    continue
+  fi
+  m_slug=$(printf '%s' "$m_slug" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//; s#^/*##; s#/*$##')
+  if [ -z "$m_slug" ]; then
+    gum log --level warn "Empty slug — skipped mirror: $m"
+    continue
+  fi
+  m_url=$(git_ssh_url "$m" "$m_slug")
+  mirror_entries="${mirror_entries}${mirror_entries:+ }${m}=${m_url}"
+  mirror_names="${mirror_names}${mirror_names:+ }${m}"
+done
+
+# 5. Summary & confirm
+printf '\n'
+summary=$(printf 'Folder : %s/%s\norigin : %s' "$(pwd)" "$repo_dir" "$primary_url")
+for entry in $mirror_entries; do
+  m="${entry%%=*}"
+  u="${entry#*=}"
+  summary=$(printf '%s\n%s : %s' "$summary" "$m" "$u")
+done
+if [ -n "$mirror_names" ]; then
+  push_display="origin"
+  for m in $mirror_names; do
+    push_display="$push_display, $m"
+  done
+  summary=$(printf '%s\npush   : [%s]' "$summary" "$push_display")
+fi
+gum style --border rounded --border-foreground 214 --padding "0 1" "$summary"
+printf '\n'
+
+if ! gum confirm --affirmative "Clone now" --negative "Cancel" "Proceed?"; then
+  gum log --level warn "Cancelled."
+  exit 0
+fi
+
+# 6. Clone & configure jj remotes + default push list
+jj git clone "$primary_url" "$repo_dir"
+
+(
+  cd "$repo_dir"
+  if [ -n "$mirror_entries" ]; then
+    push_array="'origin'"
+    for entry in $mirror_entries; do
+      m="${entry%%=*}"
+      u="${entry#*=}"
+      jj git remote add "$m" "$u"
+      push_array="$push_array, '$m'"
+    done
+    jj config set --repo git.push "[$push_array]"
+  fi
+
+  printf '\n'
+  gum log --level info "Cloned into '$repo_dir'. Configured remotes:"
+  jj git remote list
+  if [ -n "$mirror_names" ]; then
+    gum log --level info "git.push = $(jj config get --repo git.push)"
+    gum log --level info "Create empty mirror repo(s) before pushing (first push: 'jj git push --bookmark main' or '--all')."
+  fi
+)
+'''
+
 [tasks."fnox:init"]
 run = "git clone git@github.com:allhingeslost/secrets.git ~/.config/fnox"
 
