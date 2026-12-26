@@ -1,3 +1,6 @@
+[settings]
+task.quiet = true
+
 [tool_alias]
 codewhale = "github:codewhale-hq/Codewhale"
 gh-dash = "github:dlvhdr/gh-dash"
@@ -67,14 +70,8 @@ zellij = "latest"
 zig = "latest"
 zoxide = "latest"
 
-[tasks."chezmoi:pull"]
-run = "chezmoi update --apply=false"
-
-[tasks."chezmoi:save"]
-run = "chezmoi re-add"
-
-[tasks."chezmoi:push"]
-run = "chezmoi push"
+[task_templates.nu]
+shell = "nu -n --no-std-lib -c"
 
 [tasks.opencode]
 dir = "{{cwd}}"
@@ -87,6 +84,435 @@ run = "fnox exec -- crush"
 [tasks.codewhale]
 dir = "{{cwd}}"
 run = "fnox exec -- codewhale"
+
+[tasks."chezmoi:init"]
+hide = true
+extends = "nu"
+interactive = true
+run = '''
+let ssh = if $nu.os-info.name == 'windows' {
+  'C:/Windows/System32/OpenSSH/ssh.exe'
+} else if not (which ssh.exe | is-empty) {
+  'ssh.exe'
+} else {
+  null
+}
+
+if $ssh != null {
+  with-env { GIT_SSH_COMMAND: $ssh } { ^chezmoi init git@github.com:allhingeslost/dotfiles.git }
+} else {
+  ^chezmoi init git@github.com:allhingeslost/dotfiles.git
+}
+'''
+
+[tasks."chezmoi:pull"]
+run = "chezmoi update --apply=false"
+
+[tasks."chezmoi:save"]
+run = "chezmoi re-add"
+
+[tasks."chezmoi:push"]
+run = "chezmoi push"
+
+[tasks."fnox:init"]
+extends = "nu"
+run = '''
+let dir = if $nu.os-info.name == 'windows' {
+  $env.LOCALAPPDATA | path join "fnox"
+} else if ($env.XDG_CONFIG_HOME? | is-empty) {
+  $nu.home-dir | path join ".config" "fnox"
+} else {
+  $env.XDG_CONFIG_HOME | path join "fnox"
+}
+
+^git clone git@github.com:allhingeslost/secrets.git $dir
+'''
+
+[tasks."fnox:pull"]
+extends = "nu"
+run = '''
+let dir = if $nu.os-info.name == 'windows' {
+  $env.LOCALAPPDATA | path join "fnox"
+} else if ($env.XDG_CONFIG_HOME? | is-empty) {
+  $nu.home-dir | path join ".config" "fnox"
+} else {
+  $env.XDG_CONFIG_HOME | path join "fnox"
+}
+
+^git -C $dir pull --ff-only
+'''
+
+[tasks."fnox:push"]
+extends = "nu"
+run = '''
+let dir = if $nu.os-info.name == 'windows' {
+  $env.LOCALAPPDATA | path join "fnox"
+} else if ($env.XDG_CONFIG_HOME? | is-empty) {
+  $nu.home-dir | path join ".config" "fnox"
+} else {
+  $env.XDG_CONFIG_HOME | path join "fnox"
+}
+
+^git -C $dir add -A
+^git -C $dir commit -m (date now | format date "Sync: %b %d, %Y at %-I:%M %p")
+^git -C $dir push
+'''
+
+[tasks."git:clone"]
+extends = "nu"
+interactive = true
+dir = "{{ cwd }}"
+run = '''
+def get-git-ssh-url [host_name: string, slug: string] {
+  let clean = ($slug | str trim | str trim --char '/')
+  let base = ($clean | str replace -r '\.git$' '')
+  match $host_name {
+    'github'   => $"git@github.com:($base).git"
+    'codeberg' => $"git@codeberg.org:($base).git"
+    'gitlab'   => $"git@gitlab.com:($base).git"
+    'tangled'  => {
+      if ($clean | str starts-with 'did:') {
+        $"git@tangled.org:($clean)"
+      } else {
+        $"git@tangled.org:($base)"
+      }
+    }
+  }
+}
+
+^gum style --bold --border rounded --border-foreground 212 --padding "0 1" "Git Clone + Push Mirrors"
+
+# 1. Pick primary host
+let all_hosts = ['github' 'codeberg' 'tangled' 'gitlab']
+let primary = try {
+  ^gum choose --header "Select primary host to clone from:" ...$all_hosts | str trim
+} catch {
+  ""
+}
+if ($primary | is-empty) {
+  ^gum log --level warn "Cancelled."
+  exit 0
+}
+
+# 2. Ask for username/reponame (or Tangled DID permalink)
+let placeholder = if $primary == 'tangled' {
+  'e.g. handle.tngl.sh/repo or did:plc:... (Esc to cancel)'
+} else {
+  'e.g. username/reponame (Esc to cancel)'
+}
+
+let raw_slug = try {
+  ^gum input --header $"Repository on ($primary)" --placeholder $placeholder
+} catch {
+  null
+}
+if $raw_slug == null {
+  ^gum log --level warn "Cancelled."
+  exit 0
+}
+
+let primary_slug = ($raw_slug | str trim | str trim --char '/')
+if ($primary_slug | is-empty) {
+  ^gum log --level error "Repository cannot be empty."
+  exit 1
+}
+if (not ($primary_slug | str contains '/')) and (not ($primary == 'tangled' and ($primary_slug | str starts-with 'did:'))) {
+  ^gum log --level error "Expected 'username/reponame' format."
+  exit 1
+}
+
+let primary_url = (get-git-ssh-url $primary $primary_slug)
+
+# Windows can't use ':' from did:plc:... as a folder name
+let repo_dir = if ($primary_slug | str starts-with 'did:') {
+  let dir_input = try {
+    ^gum input --header "Local folder name (DID contains ':', invalid on Windows)" --placeholder "e.g. my-repo"
+  } catch {
+    ""
+  }
+  if ($dir_input | str trim | is-empty) {
+    ^gum log --level warn "Cancelled."
+    exit 0
+  }
+  $dir_input | str trim
+} else {
+  $primary_slug | str replace -r '\.git$' '' | split row '/' | last
+}
+
+if ($repo_dir | path exists) {
+  ^gum log --level error $"Folder '($repo_dir)' already exists in (pwd)."
+  exit 1
+}
+
+# 3. Optionally pick up to 3 outgoing push mirrors (Enter defaults to No)
+let add_mirrors = try {
+  ^gum confirm --default=false --affirmative "Yes" --negative "No, clone only" "Add outgoing push mirrors?"
+  true
+} catch {
+  false
+}
+
+let selected_mirrors = if $add_mirrors {
+  let mirror_choices = ($all_hosts | where { $in != $primary })
+  let picked = try {
+    ^gum choose --no-limit --limit 3 --header "Select outgoing push mirrors (Space to toggle, Enter to continue):" ...$mirror_choices
+    | lines
+    | each { str trim }
+    | where { not ($in | is-empty) }
+  } catch {
+    null
+  }
+  if $picked == null {
+    ^gum log --level warn "Cancelled."
+    exit 0
+  }
+  $picked
+} else {
+  []
+}
+
+# 4. Ask for slug per mirror
+let default_slug = if ($primary_slug | str starts-with 'did:') { '' } else { $primary_slug | str replace -r '\.git$' '' }
+mut mirrors = []
+
+for m in $selected_mirrors {
+  let m_placeholder = if $m == 'tangled' { 'handle.tngl.sh/repo or did:plc:...' } else { 'username/reponame' }
+  let m_raw = try {
+    ^gum input --header $"Mirror repo on ($m) \(Enter keeps default, Esc skips\)" --value $default_slug --placeholder $m_placeholder
+  } catch {
+    null
+  }
+  if $m_raw == null {
+    ^gum log --level warn $"Skipped mirror: ($m)"
+    continue
+  }
+  let m_slug = ($m_raw | str trim | str trim --char '/')
+  if ($m_slug | is-empty) {
+    ^gum log --level warn $"Empty slug — skipped mirror: ($m)"
+    continue
+  }
+  $mirrors = ($mirrors | append { host: $m, url: (get-git-ssh-url $m $m_slug) })
+}
+
+# 5. Summary & confirm
+let summary = [
+  $"Folder : ((pwd) | path join $repo_dir)"
+  $"Fetch  : ($primary_url)"
+  $"Push   : ($primary_url)"
+  ...($mirrors | each { $"Push   : ($in.url)" })
+]
+print ""
+^gum style --border rounded --border-foreground 214 --padding "0 1" ...$summary
+print ""
+
+let proceed = try {
+  ^gum confirm --affirmative "Clone now" --negative "Cancel" "Proceed?"
+  true
+} catch {
+  false
+}
+if not $proceed {
+  ^gum log --level warn "Cancelled."
+  exit 0
+}
+
+# 6. Clone & configure push URLs
+^git clone $primary_url $repo_dir
+
+if not ($mirrors | is-empty) {
+  ^git -C $repo_dir remote set-url --add --push origin $primary_url
+  for m in $mirrors {
+    ^git -C $repo_dir remote set-url --add --push origin $m.url
+  }
+}
+
+print ""
+^gum log --level info $"Cloned into '($repo_dir)'. Configured remotes:"
+^git -C $repo_dir remote -v
+if not ($mirrors | is-empty) {
+  ^gum log --level info "Create the empty mirror repo(s) before running 'git push'."
+}
+'''
+
+[tasks."jj:clone"]
+extends = "nu"
+interactive = true
+dir = "{{ cwd }}"
+run = '''
+def get-git-ssh-url [host_name: string, slug: string] {
+  let clean = ($slug | str trim | str trim --char '/')
+  let base = ($clean | str replace -r '\.git$' '')
+  match $host_name {
+    'github'   => $"git@github.com:($base).git"
+    'codeberg' => $"git@codeberg.org:($base).git"
+    'gitlab'   => $"git@gitlab.com:($base).git"
+    'tangled'  => {
+      if ($clean | str starts-with 'did:') {
+        $"git@tangled.org:($clean)"
+      } else {
+        $"git@tangled.org:($base)"
+      }
+    }
+  }
+}
+
+^gum style --bold --border rounded --border-foreground 212 --padding "0 1" "jj Git Clone + Push Mirrors"
+
+# 1. Pick primary host
+let all_hosts = ['github' 'codeberg' 'tangled' 'gitlab']
+let primary = try {
+  ^gum choose --header "Select primary host to clone from:" ...$all_hosts | str trim
+} catch {
+  ""
+}
+if ($primary | is-empty) {
+  ^gum log --level warn "Cancelled."
+  exit 0
+}
+
+# 2. Ask for username/reponame (or Tangled DID permalink)
+let placeholder = if $primary == 'tangled' {
+  'e.g. handle.tngl.sh/repo or did:plc:... (Esc to cancel)'
+} else {
+  'e.g. username/reponame (Esc to cancel)'
+}
+
+let raw_slug = try {
+  ^gum input --header $"Repository on ($primary)" --placeholder $placeholder
+} catch {
+  null
+}
+if $raw_slug == null {
+  ^gum log --level warn "Cancelled."
+  exit 0
+}
+
+let primary_slug = ($raw_slug | str trim | str trim --char '/')
+if ($primary_slug | is-empty) {
+  ^gum log --level error "Repository cannot be empty."
+  exit 1
+}
+if (not ($primary_slug | str contains '/')) and (not ($primary == 'tangled' and ($primary_slug | str starts-with 'did:'))) {
+  ^gum log --level error "Expected 'username/reponame' format."
+  exit 1
+}
+
+let primary_url = (get-git-ssh-url $primary $primary_slug)
+
+# Windows can't use ':' from did:plc:... as a folder name
+let repo_dir = if ($primary_slug | str starts-with 'did:') {
+  let dir_input = try {
+    ^gum input --header "Local folder name (DID contains ':', invalid on Windows)" --placeholder "e.g. my-repo"
+  } catch {
+    ""
+  }
+  if ($dir_input | str trim | is-empty) {
+    ^gum log --level warn "Cancelled."
+    exit 0
+  }
+  $dir_input | str trim
+} else {
+  $primary_slug | str replace -r '\.git$' '' | split row '/' | last
+}
+
+if ($repo_dir | path exists) {
+  ^gum log --level error $"Folder '($repo_dir)' already exists in (pwd)."
+  exit 1
+}
+
+# 3. Optionally pick up to 3 push mirror remotes (Enter defaults to No)
+let add_mirrors = try {
+  ^gum confirm --default=false --affirmative "Yes" --negative "No, clone only" "Add outgoing push mirror remotes?"
+  true
+} catch {
+  false
+}
+
+let selected_mirrors = if $add_mirrors {
+  let mirror_choices = ($all_hosts | where { $in != $primary })
+  let picked = try {
+    ^gum choose --no-limit --limit 3 --header "Select push mirror remotes (Space to toggle, Enter to continue):" ...$mirror_choices
+    | lines
+    | each { str trim }
+    | where { not ($in | is-empty) }
+  } catch {
+    null
+  }
+  if $picked == null {
+    ^gum log --level warn "Cancelled."
+    exit 0
+  }
+  $picked
+} else {
+  []
+}
+
+# 4. Ask for slug per mirror
+let default_slug = if ($primary_slug | str starts-with 'did:') { '' } else { $primary_slug | str replace -r '\.git$' '' }
+mut mirrors = []
+
+for m in $selected_mirrors {
+  let m_placeholder = if $m == 'tangled' { 'handle.tngl.sh/repo or did:plc:...' } else { 'username/reponame' }
+  let m_raw = try {
+    ^gum input --header $"Mirror repo on ($m) \(Enter keeps default, Esc skips\)" --value $default_slug --placeholder $m_placeholder
+  } catch {
+    null
+  }
+  if $m_raw == null {
+    ^gum log --level warn $"Skipped mirror: ($m)"
+    continue
+  }
+  let m_slug = ($m_raw | str trim | str trim --char '/')
+  if ($m_slug | is-empty) {
+    ^gum log --level warn $"Empty slug — skipped mirror: ($m)"
+    continue
+  }
+  $mirrors = ($mirrors | append { host: $m, url: (get-git-ssh-url $m $m_slug) })
+}
+
+# 5. Summary & confirm
+let push_names = ['origin' ...($mirrors | each { $in.host })]
+let summary = [
+  $"Folder : ((pwd) | path join $repo_dir)"
+  $"origin : ($primary_url)"
+  ...($mirrors | each { $"($in.host) : ($in.url)" })
+  ...(if ($mirrors | is-empty) { [] } else { [$"push   : [($push_names | str join ', ')]"] })
+]
+print ""
+^gum style --border rounded --border-foreground 214 --padding "0 1" ...$summary
+print ""
+
+let proceed = try {
+  ^gum confirm --affirmative "Clone now" --negative "Cancel" "Proceed?"
+  true
+} catch {
+  false
+}
+if not $proceed {
+  ^gum log --level warn "Cancelled."
+  exit 0
+}
+
+# 6. Clone & configure jj remotes + default push list
+^jj git clone $primary_url $repo_dir
+
+cd $repo_dir
+if not ($mirrors | is-empty) {
+  for m in $mirrors {
+    ^jj git remote add $m.host $m.url
+  }
+  let push_array = $"[($push_names | each { $"'($in)'" } | str join ', ')]"
+  ^jj config set --repo git.push $push_array
+}
+
+print ""
+^gum log --level info $"Cloned into '($repo_dir)'. Configured remotes:"
+^jj git remote list
+if not ($mirrors | is-empty) {
+  ^gum log --level info $"git.push = (^jj config get --repo git.push | str trim)"
+  ^gum log --level info "Create empty mirror repo(s) before pushing (first push: 'jj git push --bookmark main' or '--all')."
+}
+'''
 
 [tasks.clean]
 depends = ["clean:*"]
@@ -114,3 +540,87 @@ run = [
   "dotnet build-server shutdown",
   "dotnet nuget locals all --clear",
 ]
+
+[tasks."clean:npm"]
+extends = "nu"
+run = '''
+if (which npm | is-empty) { exit 0 }
+^npm cache clean --force
+let npx_dir = (^npm config get cache | str trim | path join "_npx")
+if ($npx_dir | path exists) { rm -rf $npx_dir }
+'''
+
+[tasks."clean:pip"]
+extends = "nu"
+run = '''
+if not (which pip | is-empty) {
+  ^pip cache purge | complete | ignore
+}
+'''
+
+[tasks."clean:cargo"]
+extends = "nu"
+run = '''
+let cargo_dir = if ($env.CARGO_HOME? | is-empty) {
+  $nu.home-dir | path join ".cargo"
+} else {
+  $env.CARGO_HOME
+}
+
+[
+  [$cargo_dir registry cache]
+  [$cargo_dir registry src]
+  [$cargo_dir git db]
+  [$cargo_dir git checkouts]
+]
+| each { path join }
+| where { $in | path exists }
+| each { rm -rf $in }
+| ignore
+'''
+
+[tasks."clean:elixir"]
+extends = "nu"
+run = '''
+let cache_root = match $nu.os-info.name {
+  'windows' => $env.LOCALAPPDATA
+  'macos'   => ($nu.home-dir | path join "Library" "Caches")
+  _         => (if ($env.XDG_CACHE_HOME? | is-empty) { $nu.home-dir | path join ".cache" } else { $env.XDG_CACHE_HOME })
+}
+
+let hex_dir = if ($env.HEX_HOME? | is-empty) {
+  $nu.home-dir | path join ".hex"
+} else {
+  $env.HEX_HOME
+}
+
+let mix_dir = if ($env.MIX_INSTALL_DIR? | is-empty) {
+  if $nu.os-info.name == 'windows' {
+    $cache_root | path join "mix" "Cache" "installs"
+  } else {
+    $cache_root | path join "mix" "installs"
+  }
+} else {
+  $env.MIX_INSTALL_DIR
+}
+
+let rebar_dir = if ($env.REBAR_CACHE_DIR? | is-empty) {
+  if $nu.os-info.name == 'windows' {
+    $cache_root | path join "rebar3" "Cache"
+  } else {
+    $cache_root | path join "rebar3"
+  }
+} else {
+  $env.REBAR_CACHE_DIR
+}
+
+[
+  ($hex_dir | path join "packages")
+  ($hex_dir | path join "cache.ets")
+  $mix_dir
+  $rebar_dir
+]
+| where { $in | path exists }
+| each { rm -rf $in }
+| ignore
+'''

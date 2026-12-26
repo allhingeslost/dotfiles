@@ -156,195 +156,202 @@ if (-not (Get-Command scoop -ErrorAction SilentlyContinue) -and -not (Test-Path 
 "scoop:extras/zed" = "latest"
 
 [tasks."ssh:setup"]
+extends = "nu"
 interactive = true
 run = '''
-$ErrorActionPreference = 'Stop'
-$sshDir    = "$env:USERPROFILE\.ssh"
-$keyPath   = "$sshDir\id_ed25519"
-$pubPath   = "$keyPath.pub"
-$sshDirWin = 'C:\Windows\System32\OpenSSH'
-$sshExe    = "$sshDirWin\ssh.exe"
-$sshAdd    = "$sshDirWin\ssh-add.exe"
-$sshKeygen = "$sshDirWin\ssh-keygen.exe"
-
-function Invoke-Native {
-  param([scriptblock]$Command)
-  $prev = $ErrorActionPreference
-  $ErrorActionPreference = 'Continue'
-  try { & $Command } finally { $ErrorActionPreference = $prev }
+def step [label: string] {
+  print ""
+  ^gum style --bold --foreground 212 $"→ ($label)"
 }
 
-function Write-Step([string]$Label) {
-  Write-Host ''
-  gum style --bold --foreground 212 "→ $Label"
-}
+let ssh_dir    = ($nu.home-dir | path join ".ssh")
+let key_path   = ($ssh_dir | path join "id_ed25519")
+let pub_path   = $"($key_path).pub"
+let win_ssh    = 'C:\Windows\System32\OpenSSH'
+let ssh_exe    = ($win_ssh | path join "ssh.exe")
+let ssh_add    = ($win_ssh | path join "ssh-add.exe")
+let ssh_keygen = ($win_ssh | path join "ssh-keygen.exe")
 
-gum style --bold --border rounded --border-foreground 212 --padding "0 1" "SSH Key Setup (id_ed25519)"
+^gum style --bold --border rounded --border-foreground 212 --padding "0 1" "SSH Key Setup (id_ed25519)"
 
 # 1. Generate key
-Write-Step "1/5 Generate SSH key"
-if (Test-Path $keyPath) {
-  gum log --level info "Key already exists at $keyPath — skipping."
+step "1/5 Generate SSH key"
+if ($key_path | path exists) {
+  ^gum log --level info $"Key already exists at ($key_path) — skipping."
 } else {
-  $label = Invoke-Native {
-    gum input --header "Label / comment for SSH key" --placeholder "e.g. windows-laptop-2026 or noreply email (Esc to cancel)"
+  let raw_label = try {
+    ^gum input --header "Label / comment for SSH key" --placeholder "e.g. windows-laptop-2026 or noreply email (Esc to cancel)"
+  } catch {
+    null
   }
-  if ($LASTEXITCODE -ne 0) {
-    gum log --level warn "Cancelled."
+  if $raw_label == null {
+    ^gum log --level warn "Cancelled."
     exit 0
   }
-  $label = "$label".Trim()
-  if ([string]::IsNullOrWhiteSpace($label)) {
-    gum log --level error "Label cannot be empty."
+  let label = ($raw_label | str trim)
+  if ($label | is-empty) {
+    ^gum log --level error "Label cannot be empty."
     exit 1
   }
 
-  New-Item -ItemType Directory -Path $sshDir -Force | Out-Null
-  & $sshKeygen -t ed25519 -C $label -f $keyPath
-  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+  mkdir $ssh_dir
+  ^$ssh_keygen -t ed25519 -C $label -f $key_path
 }
 
 # 2. Ensure ssh-agent is running & load key
-Write-Step "2/5 Start ssh-agent & load key"
-$svc = Get-Service -Name ssh-agent -ErrorAction Stop
-if ($svc.StartType -ne 'Automatic' -or $svc.Status -ne 'Running') {
-  $cmd = 'Get-Service -Name ssh-agent | Set-Service -StartupType Automatic; Start-Service ssh-agent'
-  $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-  if ($isAdmin) {
-    Invoke-Expression $cmd
+step "2/5 Start ssh-agent & load key"
+let is_running = ((^sc.exe query ssh-agent | complete).stdout | str contains "RUNNING")
+let is_auto    = ((^sc.exe qc ssh-agent    | complete).stdout | str contains "AUTO_START")
+
+mut cmds = []
+if not $is_auto    { $cmds = ($cmds | append "sc config ssh-agent start= auto") }
+if not $is_running { $cmds = ($cmds | append "sc start ssh-agent") }
+
+if not ($cmds | is-empty) {
+  let joined = ($cmds | str join " && ")
+  if ((^net session | complete).exit_code == 0) {
+    ^cmd.exe /c $joined
   } else {
-    gum log --level info "Requesting admin rights to enable/start ssh-agent..."
-    $proc = Start-Process powershell -Verb RunAs -Wait -PassThru -ArgumentList '-NoProfile', '-Command', "`"$cmd`""
-    if ($proc.ExitCode -ne 0) {
-      gum log --level error "Failed to enable/start ssh-agent (exit code $($proc.ExitCode))."
-      exit $proc.ExitCode
-    }
+    ^gum log --level info "Requesting admin rights to enable/start ssh-agent..."
+    let ps_cmd = '$p = Start-Process cmd.exe -Verb RunAs -Wait -PassThru -ArgumentList "/c", "' + $joined + '"; exit $p.ExitCode'
+    ^powershell -NoProfile -Command $ps_cmd
   }
 }
-& $sshAdd $keyPath
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-gum log --level info "Loaded $keyPath into ssh-agent."
+^$ssh_add $key_path
+^gum log --level info $"Loaded ($key_path) into ssh-agent."
 
 # 3. Copy public key & wait for upload
-Write-Step "3/5 Copy public key"
-if (-not (Test-Path $pubPath)) {
-  gum log --level error "Public key not found at $pubPath."
+step "3/5 Copy public key"
+if not ($pub_path | path exists) {
+  ^gum log --level error $"Public key not found at ($pub_path)."
   exit 1
 }
-(Get-Content -Path $pubPath -Raw).Trim() | Set-Clipboard
-gum log --level info "Public key copied to clipboard."
+open --raw $pub_path | str trim | ^clip.exe
+^gum log --level info "Public key copied to clipboard."
 
-gum style --border rounded --border-foreground 214 --padding "0 1" `
-  "Add the copied public key to your Git hosts:" `
-  "  GitHub   : https://github.com/settings/ssh/new" `
-  "  Tangled  : https://tangled.org/settings/keys/new" `
+^gum style --border rounded --border-foreground 214 --padding "0 1" ...[
+  "Add the copied public key to your Git hosts:"
+  "  GitHub   : https://github.com/settings/ssh/new"
+  "  Tangled  : https://tangled.org/settings/keys/new"
   "  Codeberg : https://codeberg.org/user/settings/keys"
-Write-Host ''
+]
+print ""
 
-Invoke-Native {
-  gum confirm --affirmative "Yes, continue" --negative "Stop here" "Have you added the key to your Git hosts?"
+let uploaded = try {
+  ^gum confirm --affirmative "Yes, continue" --negative "Stop here" "Have you added the key to your Git hosts?"
+  true
+} catch {
+  false
 }
-if ($LASTEXITCODE -ne 0) {
-  gum log --level warn "Stopped before Git config/test. Re-run 'mise run ssh:setup' when ready (existing key will be skipped)."
+if not $uploaded {
+  ^gum log --level warn "Stopped before Git config/test. Re-run 'mise run ssh:setup' when ready (existing key will be skipped)."
   exit 0
 }
 
 # 4. Configure Git to use Windows OpenSSH
-Write-Step "4/5 Configure Git core.sshCommand"
-$gitSshPath = $sshExe -replace '\\', '/'
-git config --global core.sshCommand $gitSshPath
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-gum log --level info "Set core.sshCommand = $gitSshPath"
+step "4/5 Configure Git core.sshCommand"
+let git_ssh = ($ssh_exe | str replace --all '\' '/')
+^git config --global core.sshCommand $git_ssh
+^gum log --level info $"Set core.sshCommand = ($git_ssh)"
 
 # 5. Test GitHub SSH connection
-Write-Step "5/5 Test GitHub SSH"
-Invoke-Native { & $sshExe -T git@github.com }
-if ($LASTEXITCODE -eq 1 -or $LASTEXITCODE -eq 0) {
-  gum log --level info "GitHub SSH authentication succeeded."
-  exit 0
+step "5/5 Test GitHub SSH"
+let test_code = try {
+  ^$ssh_exe -T git@github.com
+  0
+} catch {|e|
+  $e.exit_code? | default 1
 }
-gum log --level error "GitHub SSH test failed (exit code $LASTEXITCODE)."
-exit $LASTEXITCODE
+if $test_code in [0 1] {
+  ^gum log --level info "GitHub SSH authentication succeeded."
+} else {
+  ^gum log --level error $"GitHub SSH test failed \(exit code ($test_code)\)."
+  exit $test_code
+}
 '''
 
 [tasks."ssh:reset"]
+extends = "nu"
 interactive = true
 run = '''
-$ErrorActionPreference = 'Stop'
-$keyPath = "$env:USERPROFILE\.ssh\id_ed25519"
-$pubPath = "$keyPath.pub"
-$sshAdd  = 'C:\Windows\System32\OpenSSH\ssh-add.exe'
+let key_path = ($nu.home-dir | path join ".ssh" "id_ed25519")
+let pub_path = $"($key_path).pub"
+let ssh_add  = 'C:\Windows\System32\OpenSSH\ssh-add.exe'
 
-function Invoke-Native {
-  param([scriptblock]$Command)
-  $prev = $ErrorActionPreference
-  $ErrorActionPreference = 'Continue'
-  try { & $Command } finally { $ErrorActionPreference = $prev }
-}
+^gum style --bold --border rounded --border-foreground 212 --padding "0 1" "SSH Key Reset (id_ed25519)"
 
-gum style --bold --border rounded --border-foreground 212 --padding "0 1" "SSH Key Reset (id_ed25519)"
+let priv_status = if ($key_path | path exists) { $key_path } else { "(not found)" }
+let pub_status  = if ($pub_path | path exists) { $pub_path } else { "(not found)" }
+let git_ssh     = (^git config --global --get core.sshCommand | complete)
+let git_status  = if $git_ssh.exit_code == 0 { $git_ssh.stdout | str trim } else { "(not set)" }
 
-$privStatus  = if (Test-Path $keyPath) { $keyPath } else { '(not found)' }
-$pubStatus   = if (Test-Path $pubPath) { $pubPath } else { '(not found)' }
-$gitSsh      = Invoke-Native { git config --global --get core.sshCommand }
-$gitStatus   = if ($gitSsh) { $gitSsh } else { '(not set)' }
+let agent_check   = (^$ssh_add -l | complete)
+let agent_running = ($agent_check.exit_code != 2)
 
-$svc = Get-Service -Name ssh-agent -ErrorAction SilentlyContinue
-$agentRunning = ($svc -and $svc.Status -eq 'Running')
-
-Write-Host ''
-gum style --bold "Current SSH state:"
-Write-Host "  Private key : $privStatus"
-Write-Host "  Public key  : $pubStatus"
-Write-Host "  git sshCmd  : $gitStatus"
-if ($agentRunning) {
-  Write-Host '  Loaded keys :'
-  Invoke-Native { & $sshAdd -l }
+print ""
+^gum style --bold "Current SSH state:"
+print $"  Private key : ($priv_status)"
+print $"  Public key  : ($pub_status)"
+print $"  git sshCmd  : ($git_status)"
+if $agent_running {
+  print "  Loaded keys :"
+  if ($agent_check.stdout | str trim | is-empty) {
+    print "    (none)"
+  } else {
+    $agent_check.stdout | lines | each { print $"    ($in)" } | ignore
+  }
 } else {
-  Write-Host '  ssh-agent   : (not running)'
+  print "  ssh-agent   : (not running)"
 }
 
-Write-Host ''
-$confirm = Invoke-Native { gum input --header "Delete id_ed25519 and unload it from ssh-agent?" --placeholder "Type RESET to confirm (Esc to cancel)" }
-if ($LASTEXITCODE -ne 0 -or $confirm -cne 'RESET') {
-  gum log --level warn "Cancelled."
+print ""
+let confirm = try {
+  ^gum input --header "Delete id_ed25519 and unload it from ssh-agent?" --placeholder "Type RESET to confirm (Esc to cancel)" | str trim
+} catch {
+  ""
+}
+if $confirm != "RESET" {
+  ^gum log --level warn "Cancelled."
   exit 0
 }
 
 # Remove from ssh-agent BEFORE deleting the files so -d can read the key
-$agentTarget = if (Test-Path $keyPath) { $keyPath } elseif (Test-Path $pubPath) { $pubPath } else { $null }
-if ($agentRunning -and $agentTarget) {
-  Invoke-Native { & $sshAdd -d $agentTarget }
+let agent_target = if ($key_path | path exists) {
+  $key_path
+} else if ($pub_path | path exists) {
+  $pub_path
+} else {
+  null
+}
+if $agent_running and ($agent_target != null) {
+  try { ^$ssh_add -d $agent_target }
 }
 
-foreach ($f in $keyPath, $pubPath) {
-  if (Test-Path $f) {
-    Remove-Item -Path $f -Force
-    gum log --level info "Deleted $f"
+for f in [$key_path $pub_path] {
+  if ($f | path exists) {
+    rm $f
+    ^gum log --level info $"Deleted ($f)"
   }
 }
 
-Write-Host ''
-gum style --border rounded --border-foreground 214 --padding "0 1" `
-  "Remember to delete the old public key from:" `
-  "  GitHub   : https://github.com/settings/keys" `
-  "  Tangled  : https://tangled.org/settings/keys" `
+print ""
+^gum style --border rounded --border-foreground 214 --padding "0 1" ...[
+  "Remember to delete the old public key from:"
+  "  GitHub   : https://github.com/settings/keys"
+  "  Tangled  : https://tangled.org/settings/keys"
   "  Codeberg : https://codeberg.org/user/settings/keys"
-Write-Host ''
+]
+print ""
 
-Invoke-Native { gum confirm --default=false --affirmative "Yes, run ssh:setup" --negative "No" "Generate a new key now?" }
-if ($LASTEXITCODE -eq 0) {
-  mise run ssh:setup
-  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+let rerun = try {
+  ^gum confirm --default=false --affirmative "Yes, run ssh:setup" --negative "No" "Generate a new key now?"
+  true
+} catch {
+  false
 }
-'''
-
-[tasks."chezmoi:init"]
-hide = true
-interactive = true
-run = '''
-$env:GIT_SSH_COMMAND = 'C:/Windows/System32/OpenSSH/ssh.exe'
-chezmoi init git@github.com:allhingeslost/dotfiles.git
+if $rerun {
+  ^mise run ssh:setup
+}
 '''
 
 [tasks.winutil]
@@ -361,39 +368,39 @@ if ($isAdmin) {
 
 [tasks."edge:uninstall"]
 hide = true
+extends = "nu"
 run = '''
-winget list --id Microsoft.Edge --exact --source winget --accept-source-agreements | Out-Null
-if ($LASTEXITCODE -ne 0) {
-  Write-Host 'Microsoft Edge is already uninstalled.'
+if ((^winget list --id Microsoft.Edge --exact --source winget --accept-source-agreements | complete).exit_code != 0) {
+  print "Microsoft Edge is already uninstalled."
   exit 0
 }
-winget uninstall --id Microsoft.Edge --exact --source winget --accept-source-agreements
+^winget uninstall --id Microsoft.Edge --exact --source winget --accept-source-agreements
 '''
 
 [tasks."search:disable"]
 hide = true
+extends = "nu"
 run = '''
-$svc = Get-Service -Name WSearch -ErrorAction SilentlyContinue
-if (-not $svc) {
-  Write-Host 'WSearch service not found.'
+let qc = (^sc.exe qc WSearch | complete)
+if $qc.exit_code != 0 {
+  print "WSearch service not found."
   exit 0
 }
-if ($svc.StartType -eq 'Disabled' -and $svc.Status -eq 'Stopped') {
-  Write-Host 'Windows Search indexing (WSearch) is already stopped and disabled.'
+let is_disabled = ($qc.stdout | str contains "DISABLED")
+let is_stopped  = ((^sc.exe query WSearch | complete).stdout | str contains "STOPPED")
+if $is_disabled and $is_stopped {
+  print "Windows Search indexing (WSearch) is already stopped and disabled."
   exit 0
 }
 
-$cmd = "Stop-Service -Name WSearch -Force -ErrorAction SilentlyContinue; Set-Service -Name WSearch -StartupType Disabled"
-$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-if ($isAdmin) {
-  Invoke-Expression $cmd
+let cmd = "sc stop WSearch & sc config WSearch start= disabled"
+if ((^net session | complete).exit_code == 0) {
+  ^cmd.exe /c $cmd
 } else {
-  $proc = Start-Process powershell -Verb RunAs -Wait -PassThru -ArgumentList '-NoProfile', '-Command', "`"$cmd`""
-  if ($proc.ExitCode -ne 0) {
-    throw "Failed to disable WSearch (exit code $($proc.ExitCode))."
-  }
+  let ps_uac = '$p = Start-Process cmd.exe -Verb RunAs -Wait -PassThru -ArgumentList "/c", "' + $cmd + '"; exit $p.ExitCode'
+  ^powershell -NoProfile -Command $ps_uac
 }
-Write-Host 'Windows Search indexing (WSearch) stopped and disabled.'
+print "Windows Search indexing (WSearch) stopped and disabled."
 '''
 
 [tasks."naut:install"]
@@ -401,487 +408,140 @@ hide = true
 alias = "naut:update"
 
 [tasks."naut:update"]
+extends = "nu"
 run = '''
-$ErrorActionPreference = 'Stop'
-$ProgressPreference = 'SilentlyContinue'
+let page_url      = 'https://antovsky.itch.io/naut'
+let install_dir   = ($env.LOCALAPPDATA | path join "Naut")
+let target_exe    = ($install_dir | path join "Naut.exe")
+let shortcut_path = ($env.APPDATA | path join "Microsoft" "Windows" "Start Menu" "Programs" "Naut.lnk")
+let tmp_exe       = ($env.TEMP | path join "Naut.exe")
 
-$pageUrl      = 'https://antovsky.itch.io/naut'
-$installDir   = "$env:LOCALAPPDATA\Naut"
-$targetExe    = Join-Path $installDir 'Naut.exe'
-$shortcutPath = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Naut.lnk"
-$tmpExe       = Join-Path $env:TEMP 'Naut.exe'
-
-function Get-CsrfToken([string]$html) {
-  if ($html -match '<meta[^>]+name=["'']csrf_token["''][^>]+value=["'']([^"'']+)["'']') { return $Matches[1] }
-  if ($html -match '<meta[^>]+value=["'']([^"'']+)["''][^>]+name=["'']csrf_token["'']') { return $Matches[1] }
-  throw "Could not find csrf_token. Download manually from $pageUrl"
+def get-csrf [html: string] {
+  let m1 = ($html | parse -r r#'<meta[^>]+name=["']csrf_token["'][^>]+value=["'](?<tok>[^"']+)["']'#)
+  let m2 = ($html | parse -r r#'<meta[^>]+value=["'](?<tok>[^"']+)["'][^>]+name=["']csrf_token["']'#)
+  let tok = ([$m1 $m2] | flatten | get -o 0.tok)
+  if $tok == null {
+    error make { msg: $"Could not find csrf_token. Download manually from ($page_url)" }
+  }
+  $tok
 }
 
-if (Get-Process -Name 'Naut' -ErrorAction SilentlyContinue) {
-  throw 'Naut is currently running. Close it first so Naut.exe can be replaced.'
+def merge-cookies [current: record, headers: table] {
+  $headers
+  | where { ($in.name | str downcase) == 'set-cookie' }
+  | reduce --fold $current {|h, acc|
+      let kv = ($h.value | split row ';' | first | str trim)
+      let idx = ($kv | str index-of '=')
+      if $idx > 0 {
+        $acc | upsert ($kv | str substring ..<$idx | str trim) ($kv | str substring ($idx + 1)..)
+      } else {
+        $acc
+      }
+    }
+}
+
+def cookie-hdr [cookies: record] {
+  $cookies | transpose k v | each { $"($in.k)=($in.v)" } | str join '; '
+}
+
+if not (ps | where name =~ '(?i)^naut(\.exe)?$' | is-empty) {
+  error make { msg: "Naut is currently running. Close it first so Naut.exe can be replaced." }
 }
 
 try {
-  Write-Host '1. Fetching game page...'
-  $gamePage = Invoke-WebRequest -Uri $pageUrl -SessionVariable itch -UseBasicParsing
-  $csrf1 = Get-CsrfToken $gamePage.Content
+  print "1. Fetching game page..."
+  let game_resp = (http get -f $page_url)
+  mut cookies   = (merge-cookies {} $game_resp.headers.response)
+  let csrf1     = (get-csrf $game_resp.body)
 
-  Write-Host '2. Requesting download page...'
-  $dlPageResp = Invoke-RestMethod -Method Post -Uri "$pageUrl/download_url" -WebSession $itch `
-    -ContentType 'application/x-www-form-urlencoded' `
-    -Body "csrf_token=$([Uri]::EscapeDataString($csrf1))"
-  if (-not $dlPageResp.url) { throw "No download page URL returned. Download manually from $pageUrl" }
-
-  Write-Host '3. Finding Naut.exe upload...'
-  $dlPage = Invoke-WebRequest -Uri $dlPageResp.url -WebSession $itch -UseBasicParsing
-  $csrf2 = Get-CsrfToken $dlPage.Content
-
-  $uploadId = $null
-  $fileName = $null
-  foreach ($chunk in ($dlPage.Content -split '(?=<div[^>]*class="[^"]*\bupload\b)')) {
-    if ($chunk -match 'data-upload_id="(\d+)"') {
-      $id = $Matches[1]
-      $name = if ($chunk -match 'class="name"[^>]*title="([^"]+)"') { $Matches[1] }
-              elseif ($chunk -match '>([^<>]*\.exe)<') { $Matches[1].Trim() }
-              else { '(unknown)' }
-      if ($name -match '(?i)\.exe$') {
-        $uploadId = $id
-        $fileName = $name
-        break
-      }
-    }
+  print "2. Requesting download page..."
+  let dl_url_resp = (
+    http post -f -t application/x-www-form-urlencoded
+      --headers { Cookie: (cookie-hdr $cookies) }
+      $"($page_url)/download_url"
+      ({ csrf_token: $csrf1 } | url build-query)
+  )
+  $cookies = (merge-cookies $cookies $dl_url_resp.headers.response)
+  let dl_page_url = ($dl_url_resp.body.url? | default '')
+  if ($dl_page_url | is-empty) {
+    error make { msg: $"No download page URL returned. Download manually from ($page_url)" }
   }
-  if (-not $uploadId) { throw "Could not find a .exe upload. Download manually from $pageUrl" }
 
-  Write-Host "4. Downloading $fileName (id=$uploadId)..."
-  $fileResp = Invoke-RestMethod -Method Post -Uri "$pageUrl/file/$uploadId`?source=game_download" -WebSession $itch `
-    -Headers @{ Referer = $dlPageResp.url } `
-    -ContentType 'application/x-www-form-urlencoded' `
-    -Body "csrf_token=$([Uri]::EscapeDataString($csrf2))"
-  if (-not $fileResp.url) { throw "No CDN URL returned. Download manually from $pageUrl" }
+  print "3. Finding Naut.exe upload..."
+  let dl_resp = (http get -f --headers { Cookie: (cookie-hdr $cookies) } $dl_page_url)
+  $cookies    = (merge-cookies $cookies $dl_resp.headers.response)
+  let csrf2   = (get-csrf $dl_resp.body)
 
-  Invoke-WebRequest -Uri $fileResp.url -OutFile $tmpExe -UseBasicParsing
+  let exe = (
+    $dl_resp.body
+    | split row -r '(?=<div[^>]*class="[^"]*\bupload\b)'
+    | each {|chunk|
+        let id = ($chunk | parse -r 'data-upload_id="(?<id>\d+)"' | get -o 0.id)
+        if $id == null { null } else {
+          let name = (
+            $chunk | parse -r 'class="name"[^>]*title="(?<n>[^"]+)"' | get -o 0.n
+            | default ($chunk | parse -r '>(?<n>[^<>]*\.exe)<' | get -o 0.n | default '' | str trim)
+          )
+          { id: $id, name: $name }
+        }
+      }
+    | compact
+    | where name =~ '(?i)\.exe$'
+    | get -o 0
+  )
+  if $exe == null {
+    error make { msg: $"Could not find a .exe upload. Download manually from ($page_url)" }
+  }
+
+  print $"4. Downloading ($exe.name) \(id=($exe.id)\)..."
+  let file_resp = (
+    http post -f -t application/x-www-form-urlencoded
+      --headers { Cookie: (cookie-hdr $cookies), Referer: $dl_page_url }
+      $"($page_url)/file/($exe.id)?source=game_download"
+      ({ csrf_token: $csrf2 } | url build-query)
+  )
+  let cdn_url = ($file_resp.body.url? | default '')
+  if ($cdn_url | is-empty) {
+    error make { msg: $"No CDN URL returned. Download manually from ($page_url)" }
+  }
+
+  http get --raw $cdn_url | save -f $tmp_exe
 
   # Verify PE header (MZ) before replacing an existing install
-  $fs = [System.IO.File]::OpenRead($tmpExe)
-  try {
-    $isExe = ($fs.Length -ge 2 -and $fs.ReadByte() -eq 0x4D -and $fs.ReadByte() -eq 0x5A)
-  } finally {
-    $fs.Dispose()
+  if not (open --raw $tmp_exe | bytes starts-with 0x[4D 5A]) {
+    error make { msg: $"Downloaded file is not a valid Windows executable. Download manually from ($page_url)" }
   }
-  if (-not $isExe) { throw "Downloaded file is not a valid Windows executable. Download manually from $pageUrl" }
 
-  $action = if (Test-Path $targetExe) { 'Updated' } else { 'Installed' }
-  New-Item -ItemType Directory -Force -Path $installDir | Out-Null
-  Move-Item -Path $tmpExe -Destination $targetExe -Force
+  let action = if ($target_exe | path exists) { "Updated" } else { "Installed" }
+  mkdir $install_dir
+  mv -f $tmp_exe $target_exe
 
-  New-Item -ItemType Directory -Force -Path (Split-Path $shortcutPath -Parent) | Out-Null
-  $wsh = New-Object -ComObject WScript.Shell
-  $shortcut = $wsh.CreateShortcut($shortcutPath)
-  $shortcut.TargetPath = $targetExe
-  $shortcut.WorkingDirectory = $installDir
-  $shortcut.IconLocation = "$targetExe,0"
-  $shortcut.Description = 'Naut Calculator'
-  $shortcut.Save()
+  mkdir ($shortcut_path | path dirname)
+  let ps_shortcut = '
+$wsh = New-Object -ComObject WScript.Shell
+$s = $wsh.CreateShortcut("__SHORTCUT__")
+$s.TargetPath = "__TARGET__"
+$s.WorkingDirectory = "__DIR__"
+$s.IconLocation = "__TARGET__,0"
+$s.Description = "Naut Calculator"
+$s.Save()
+'
+  | str replace --all '__SHORTCUT__' $shortcut_path
+  | str replace --all '__TARGET__' $target_exe
+  | str replace --all '__DIR__' $install_dir
 
-  $sizeMB = [math]::Round((Get-Item $targetExe).Length / 1MB, 2)
-  Write-Host "$action Naut ($sizeMB MB) at $targetExe"
-  Write-Host "Shortcut ready at $shortcutPath"
+  ^powershell -NoProfile -Command $ps_shortcut
+
+  let size = (ls $target_exe | get 0.size | format filesize MiB)
+  print $"($action) Naut \(($size)\) at ($target_exe)"
+  print $"Shortcut ready at ($shortcut_path)"
 } finally {
-  Remove-Item -Force $tmpExe -ErrorAction SilentlyContinue
+  if ($tmp_exe | path exists) { rm $tmp_exe }
 }
 '''
 
 [tasks."winget:upgrade"]
 run = "winget upgrade --id Microsoft.AppInstaller --exact --accept-source-agreements --accept-package-agreements"
-
-[tasks."git:clone"]
-interactive = true
-dir = "{{ cwd }}"
-run = '''
-$ErrorActionPreference = 'Stop'
-
-function Invoke-Native {
-  param([scriptblock]$Command)
-  $prev = $ErrorActionPreference
-  $ErrorActionPreference = 'Continue'
-  try { & $Command } finally { $ErrorActionPreference = $prev }
-}
-
-function Get-GitSshUrl([string]$HostName, [string]$Slug) {
-  $clean = $Slug.Trim().Trim('/')
-  switch ($HostName) {
-    'github'   { "git@github.com:$($clean -replace '\.git$', '').git" }
-    'codeberg' { "git@codeberg.org:$($clean -replace '\.git$', '').git" }
-    'gitlab'   { "git@gitlab.com:$($clean -replace '\.git$', '').git" }
-    'tangled'  {
-      if ($clean -match '^did:') { "git@tangled.org:$clean" }
-      else { "git@tangled.org:$($clean -replace '\.git$', '')" }
-    }
-  }
-}
-
-gum style --bold --border rounded --border-foreground 212 --padding "0 1" "Git Clone + Push Mirrors"
-
-# 1. Pick primary host
-$allHosts = @('github', 'codeberg', 'tangled', 'gitlab')
-$primary = Invoke-Native {
-  gum choose --header "Select primary host to clone from:" @allHosts
-}
-if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($primary)) {
-  gum log --level warn "Cancelled."
-  exit 0
-}
-$primary = "$primary".Trim()
-
-# 2. Ask for username/reponame (or Tangled DID permalink)
-$placeholder = if ($primary -eq 'tangled') {
-  'e.g. handle.tngl.sh/repo or did:plc:... (Esc to cancel)'
-} else {
-  'e.g. username/reponame (Esc to cancel)'
-}
-$primarySlug = Invoke-Native {
-  gum input --header "Repository on $primary" --placeholder $placeholder
-}
-if ($LASTEXITCODE -ne 0) {
-  gum log --level warn "Cancelled."
-  exit 0
-}
-$primarySlug = "$primarySlug".Trim().Trim('/')
-if ([string]::IsNullOrWhiteSpace($primarySlug)) {
-  gum log --level error "Repository cannot be empty."
-  exit 1
-}
-if ($primarySlug -notmatch '/' -and -not ($primary -eq 'tangled' -and $primarySlug -match '^did:')) {
-  gum log --level error "Expected 'username/reponame' format."
-  exit 1
-}
-
-$primaryUrl = Get-GitSshUrl $primary $primarySlug
-
-# Windows can't use ':' from did:plc:... as a folder name
-if ($primarySlug -match '^did:') {
-  $repoDir = Invoke-Native {
-    gum input --header "Local folder name (DID contains ':', invalid on Windows)" --placeholder "e.g. my-repo"
-  }
-  if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($repoDir)) {
-    gum log --level warn "Cancelled."
-    exit 0
-  }
-  $repoDir = "$repoDir".Trim()
-} else {
-  $repoDir = ($primarySlug -replace '\.git$', '').Split('/')[-1]
-}
-
-if (Test-Path $repoDir) {
-  gum log --level error "Folder '$repoDir' already exists in $(Get-Location)."
-  exit 1
-}
-
-# 3. Optionally pick up to 3 outgoing push mirrors (Enter defaults to No)
-$selectedMirrors = @()
-Invoke-Native {
-  gum confirm --default=false --affirmative "Yes" --negative "No, clone only" "Add outgoing push mirrors?"
-}
-if ($LASTEXITCODE -eq 0) {
-  $mirrorChoices = @($allHosts | Where-Object { $_ -ne $primary })
-  $rawMirrors = Invoke-Native {
-    gum choose --no-limit --limit 3 --header "Select outgoing push mirrors (Space to toggle, Enter to continue):" @mirrorChoices
-  }
-  if ($LASTEXITCODE -ne 0) {
-    gum log --level warn "Cancelled."
-    exit 0
-  }
-  $selectedMirrors = @($rawMirrors | ForEach-Object { "$_".Trim() } | Where-Object { $_ })
-}
-
-# 4. Ask for slug per mirror (pre-filled with primary username/reponame)
-$mirrors = @()
-foreach ($m in $selectedMirrors) {
-  $defaultSlug = if ($primarySlug -match '^did:') { '' } else { $primarySlug -replace '\.git$', '' }
-  $mPlaceholder = if ($m -eq 'tangled') { 'handle.tngl.sh/repo or did:plc:...' } else { 'username/reponame' }
-  $mSlug = Invoke-Native {
-    gum input --header "Mirror repo on $m (Enter keeps default, Esc skips)" --value $defaultSlug --placeholder $mPlaceholder
-  }
-  if ($LASTEXITCODE -ne 0) {
-    gum log --level warn "Skipped mirror: $m"
-    continue
-  }
-  $mSlug = "$mSlug".Trim().Trim('/')
-  if ([string]::IsNullOrWhiteSpace($mSlug)) {
-    gum log --level warn "Empty slug — skipped mirror: $m"
-    continue
-  }
-  $mirrors += [PSCustomObject]@{
-    Host = $m
-    Url  = Get-GitSshUrl $m $mSlug
-  }
-}
-
-# 5. Summary & confirm
-$summary = @(
-  "Folder : $(Join-Path (Get-Location) $repoDir)"
-  "Fetch  : $primaryUrl"
-  "Push   : $primaryUrl"
-)
-foreach ($m in $mirrors) {
-  $summary += "Push   : $($m.Url)"
-}
-Write-Host ''
-gum style --border rounded --border-foreground 214 --padding "0 1" @summary
-Write-Host ''
-
-Invoke-Native { gum confirm --affirmative "Clone now" --negative "Cancel" "Proceed?" }
-if ($LASTEXITCODE -ne 0) {
-  gum log --level warn "Cancelled."
-  exit 0
-}
-
-# 6. Clone & configure push URLs
-git clone $primaryUrl $repoDir
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-if ($mirrors.Count -gt 0) {
-  git -C $repoDir remote set-url --add --push origin $primaryUrl
-  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-  foreach ($m in $mirrors) {
-    git -C $repoDir remote set-url --add --push origin $m.Url
-    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-  }
-}
-
-Write-Host ''
-gum log --level info "Cloned into '$repoDir'. Configured remotes:"
-git -C $repoDir remote -v
-if ($mirrors.Count -gt 0) {
-  gum log --level info "Create the empty mirror repo(s) before running 'git push'."
-}
-'''
-
-[tasks."jj:clone"]
-interactive = true
-dir = "{{ cwd }}"
-run = '''
-$ErrorActionPreference = 'Stop'
-
-function Invoke-Native {
-  param([scriptblock]$Command)
-  $prev = $ErrorActionPreference
-  $ErrorActionPreference = 'Continue'
-  try { & $Command } finally { $ErrorActionPreference = $prev }
-}
-
-function Get-GitSshUrl([string]$HostName, [string]$Slug) {
-  $clean = $Slug.Trim().Trim('/')
-  switch ($HostName) {
-    'github'   { "git@github.com:$($clean -replace '\.git$', '').git" }
-    'codeberg' { "git@codeberg.org:$($clean -replace '\.git$', '').git" }
-    'gitlab'   { "git@gitlab.com:$($clean -replace '\.git$', '').git" }
-    'tangled'  {
-      if ($clean -match '^did:') { "git@tangled.org:$clean" }
-      else { "git@tangled.org:$($clean -replace '\.git$', '')" }
-    }
-  }
-}
-
-gum style --bold --border rounded --border-foreground 212 --padding "0 1" "jj Git Clone + Push Mirrors"
-
-# 1. Pick primary host
-$allHosts = @('github', 'codeberg', 'tangled', 'gitlab')
-$primary = Invoke-Native {
-  gum choose --header "Select primary host to clone from:" @allHosts
-}
-if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($primary)) {
-  gum log --level warn "Cancelled."
-  exit 0
-}
-$primary = "$primary".Trim()
-
-# 2. Ask for username/reponame (or Tangled DID permalink)
-$placeholder = if ($primary -eq 'tangled') {
-  'e.g. handle.tngl.sh/repo or did:plc:... (Esc to cancel)'
-} else {
-  'e.g. username/reponame (Esc to cancel)'
-}
-$primarySlug = Invoke-Native {
-  gum input --header "Repository on $primary" --placeholder $placeholder
-}
-if ($LASTEXITCODE -ne 0) {
-  gum log --level warn "Cancelled."
-  exit 0
-}
-$primarySlug = "$primarySlug".Trim().Trim('/')
-if ([string]::IsNullOrWhiteSpace($primarySlug)) {
-  gum log --level error "Repository cannot be empty."
-  exit 1
-}
-if ($primarySlug -notmatch '/' -and -not ($primary -eq 'tangled' -and $primarySlug -match '^did:')) {
-  gum log --level error "Expected 'username/reponame' format."
-  exit 1
-}
-
-$primaryUrl = Get-GitSshUrl $primary $primarySlug
-
-# Windows can't use ':' from did:plc:... as a folder name
-if ($primarySlug -match '^did:') {
-  $repoDir = Invoke-Native {
-    gum input --header "Local folder name (DID contains ':', invalid on Windows)" --placeholder "e.g. my-repo"
-  }
-  if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($repoDir)) {
-    gum log --level warn "Cancelled."
-    exit 0
-  }
-  $repoDir = "$repoDir".Trim()
-} else {
-  $repoDir = ($primarySlug -replace '\.git$', '').Split('/')[-1]
-}
-
-if (Test-Path $repoDir) {
-  gum log --level error "Folder '$repoDir' already exists in $(Get-Location)."
-  exit 1
-}
-
-# 3. Optionally pick up to 3 push mirror remotes (Enter defaults to No)
-$selectedMirrors = @()
-Invoke-Native {
-  gum confirm --default=false --affirmative "Yes" --negative "No, clone only" "Add outgoing push mirror remotes?"
-}
-if ($LASTEXITCODE -eq 0) {
-  $mirrorChoices = @($allHosts | Where-Object { $_ -ne $primary })
-  $rawMirrors = Invoke-Native {
-    gum choose --no-limit --limit 3 --header "Select push mirror remotes (Space to toggle, Enter to continue):" @mirrorChoices
-  }
-  if ($LASTEXITCODE -ne 0) {
-    gum log --level warn "Cancelled."
-    exit 0
-  }
-  $selectedMirrors = @($rawMirrors | ForEach-Object { "$_".Trim() } | Where-Object { $_ })
-}
-
-# 4. Ask for slug per mirror (pre-filled with primary username/reponame)
-$mirrors = @()
-foreach ($m in $selectedMirrors) {
-  $defaultSlug = if ($primarySlug -match '^did:') { '' } else { $primarySlug -replace '\.git$', '' }
-  $mPlaceholder = if ($m -eq 'tangled') { 'handle.tngl.sh/repo or did:plc:...' } else { 'username/reponame' }
-  $mSlug = Invoke-Native {
-    gum input --header "Mirror repo on $m (Enter keeps default, Esc skips)" --value $defaultSlug --placeholder $mPlaceholder
-  }
-  if ($LASTEXITCODE -ne 0) {
-    gum log --level warn "Skipped mirror: $m"
-    continue
-  }
-  $mSlug = "$mSlug".Trim().Trim('/')
-  if ([string]::IsNullOrWhiteSpace($mSlug)) {
-    gum log --level warn "Empty slug — skipped mirror: $m"
-    continue
-  }
-  $mirrors += [PSCustomObject]@{
-    Host = $m
-    Url  = Get-GitSshUrl $m $mSlug
-  }
-}
-
-# 5. Summary & confirm
-$summary = @(
-  "Folder : $(Join-Path (Get-Location) $repoDir)"
-  "origin : $primaryUrl"
-)
-foreach ($m in $mirrors) {
-  $summary += "$($m.Host) : $($m.Url)"
-}
-if ($mirrors.Count -gt 0) {
-  $pushList = (@('origin') + @($mirrors | ForEach-Object { $_.Host })) -join ', '
-  $summary += "push   : [$pushList]"
-}
-Write-Host ''
-gum style --border rounded --border-foreground 214 --padding "0 1" @summary
-Write-Host ''
-
-Invoke-Native { gum confirm --affirmative "Clone now" --negative "Cancel" "Proceed?" }
-if ($LASTEXITCODE -ne 0) {
-  gum log --level warn "Cancelled."
-  exit 0
-}
-
-# 6. Clone & configure jj remotes + default push list
-jj git clone $primaryUrl $repoDir
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-Push-Location $repoDir
-try {
-  if ($mirrors.Count -gt 0) {
-    foreach ($m in $mirrors) {
-      jj git remote add $m.Host $m.Url
-      if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    }
-    $pushNames = @('origin') + @($mirrors | ForEach-Object { $_.Host })
-    $pushArray = "[" + (($pushNames | ForEach-Object { "'$_'" }) -join ', ') + "]"
-    jj config set --repo git.push $pushArray
-    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-  }
-
-  Write-Host ''
-  gum log --level info "Cloned into '$repoDir'. Configured remotes:"
-  jj git remote list
-  if ($mirrors.Count -gt 0) {
-    gum log --level info "git.push = $(jj config get --repo git.push)"
-    gum log --level info "Create empty mirror repo(s) before pushing (first push: 'jj git push --bookmark main' or '--all')."
-  }
-} finally {
-  Pop-Location
-}
-'''
-
-[tasks."fnox:init"]
-run = 'git clone git@github.com:allhingeslost/secrets.git "$env:LOCALAPPDATA\fnox"'
-
-[tasks."fnox:pull"]
-run = 'git -C "$env:LOCALAPPDATA\fnox" pull --ff-only'
-
-[tasks."fnox:push"]
-run = '''
-cd "$env:LOCALAPPDATA\fnox"
-git add -A
-git commit -m (Get-Date -Format "'Sync:' MMM dd, yyyy 'at' h:mm tt")
-git push
-'''
-
-[tasks."clean:npm"]
-run = '''
-npm cache clean --force
-$npxDir = "$env:LocalAppData\npm-cache\_npx"
-if (Test-Path $npxDir) { Remove-Item -Recurse -Force $npxDir }
-'''
-
-[tasks."clean:pip"]
-run = '''
-if (Get-Command pip -ErrorAction SilentlyContinue) { pip cache purge 2>$null }
-exit 0
-'''
-
-[tasks."clean:cargo"]
-run = '''
-$cargoDir = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { "$env:USERPROFILE\.cargo" }
-@(
-  "$cargoDir\registry\cache"
-  "$cargoDir\registry\src"
-  "$cargoDir\git\db"
-  "$cargoDir\git\checkouts"
-) | Where-Object { Test-Path $_ } | Remove-Item -Recurse -Force
-'''
-
-[tasks."clean:elixir"]
-run = '''
-$hexDir = if ($env:HEX_HOME) { $env:HEX_HOME } else { "$env:USERPROFILE\.hex" }
-$mixDir = if ($env:MIX_INSTALL_DIR) { $env:MIX_INSTALL_DIR } else { "$env:LocalAppData\mix\Cache\installs" }
-$rebarDir = if ($env:REBAR_CACHE_DIR) { $env:REBAR_CACHE_DIR } else { "$env:LocalAppData\rebar3\Cache" }
-@(
-  "$hexDir\packages"
-  "$hexDir\cache.ets"
-  $mixDir
-  $rebarDir
-) | Where-Object { Test-Path $_ } | Remove-Item -Recurse -Force
-'''
 
 [tasks."clean:scoop"]
 run = [

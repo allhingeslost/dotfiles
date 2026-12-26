@@ -39,475 +39,119 @@ submodules = true
 run = 'make -C "$HOME/.local/src/ble.sh" install PREFIX="$HOME/.local"'
 
 [tasks."ssh:setup"]
+extends = "nu"
 interactive = true
 run = '''
-set -eu
-
-step() {
-  printf '\n'
-  gum style --bold --foreground 212 "→ $1"
+def step [label: string] {
+  print ""
+  ^gum style --bold --foreground 212 $"→ ($label)"
 }
 
-gum style --bold --border rounded --border-foreground 212 --padding "0 1" "WSL2 SSH Setup (via Windows ssh.exe)"
+^gum style --bold --border rounded --border-foreground 212 --padding "0 1" "WSL2 SSH Setup (via Windows ssh.exe)"
 
-if ! command -v ssh.exe >/dev/null 2>&1; then
-  gum log --level error "ssh.exe not found — these tasks are for WSL2 Ubuntu."
+if (which ssh.exe | is-empty) {
+  ^gum log --level error "ssh.exe not found — these tasks are for WSL2 Ubuntu."
   exit 1
-fi
+}
 
-# 1. Configure Git to use Windows ssh.exe
 step "1/3 Configure Git core.sshCommand"
-git config --global core.sshCommand "ssh.exe"
-gum log --level info "Set core.sshCommand = ssh.exe"
+^git config --global core.sshCommand "ssh.exe"
+^gum log --level info "Set core.sshCommand = ssh.exe"
 
-# 2. Add ssh / ssh-add aliases to ~/.bashrc
 step "2/3 Add WSL2 SSH aliases to ~/.bashrc"
-touch "$HOME/.bashrc"
-added=0
-for line in "alias ssh='ssh.exe'" "alias ssh-add='ssh-add.exe'"; do
-  if ! grep -qxF "$line" "$HOME/.bashrc"; then
-    printf '%s\n' "$line" >> "$HOME/.bashrc"
-    gum log --level info "Added: $line"
-    added=1
-  fi
-done
-if [ "$added" -eq 0 ]; then
-  gum log --level info "Aliases already present in ~/.bashrc — skipping."
-else
-  gum style --border rounded --border-foreground 214 --padding "0 1" \
-    "Run this to activate the aliases in your current shell:" \
+let bashrc = ($nu.home-dir | path join ".bashrc")
+if not ($bashrc | path exists) { "" | save $bashrc }
+
+let raw      = (open --raw $bashrc)
+let existing = ($raw | lines)
+let targets  = ["alias ssh='ssh.exe'" "alias ssh-add='ssh-add.exe'"]
+let missing  = ($targets | where {|line| not ($line in $existing) })
+
+if ($missing | is-empty) {
+  ^gum log --level info "Aliases already present in ~/.bashrc — skipping."
+} else {
+  let prefix = if ($raw | is-empty) or ($raw | str ends-with "\n") { "" } else { "\n" }
+  ($prefix + ($missing | str join "\n") + "\n") | save --append $bashrc
+  for line in $missing { ^gum log --level info $"Added: ($line)" }
+  ^gum style --border rounded --border-foreground 214 --padding "0 1" ...[
+    "Run this to activate the aliases in your current shell:"
     "  source ~/.bashrc"
-fi
+  ]
+}
 
-# 3. Test GitHub SSH via Windows ssh.exe
 step "3/3 Test GitHub SSH"
-set +e
-ssh.exe -T git@github.com
-status=$?
-set -e
-
-if [ "$status" -eq 1 ] || [ "$status" -eq 0 ]; then
-  gum log --level info "GitHub SSH authentication succeeded."
-  exit 0
-fi
-gum log --level error "GitHub SSH test failed (exit code $status)."
-exit "$status"
+let status = try { ^ssh.exe -T git@github.com; 0 } catch {|e| $e.exit_code? | default 1 }
+if $status in [0 1] {
+  ^gum log --level info "GitHub SSH authentication succeeded."
+} else {
+  ^gum log --level error $"GitHub SSH test failed \(exit code ($status)\)."
+  exit $status
+}
 '''
 
 [tasks."ssh:reset"]
+extends = "nu"
 interactive = true
 run = '''
-set -eu
-
-gum style --bold --border rounded --border-foreground 212 --padding "0 1" "WSL2 SSH Reset"
-gum style --border rounded --border-foreground 214 --padding "0 1" \
-  "WSL2 shares your Windows SSH key via ssh.exe." \
+^gum style --bold --border rounded --border-foreground 212 --padding "0 1" "WSL2 SSH Reset"
+^gum style --border rounded --border-foreground 214 --padding "0 1" ...[
+  "WSL2 shares your Windows SSH key via ssh.exe."
   "To delete or replace the key itself, run 'mise run ssh:reset' on Windows."
+]
 
-git_ssh=$(git config --global --get core.sshCommand 2>/dev/null || true)
-has_alias=0
-if [ -f "$HOME/.bashrc" ] && grep -qE "^alias (ssh='ssh\.exe'|ssh-add='ssh-add\.exe')$" "$HOME/.bashrc"; then
-  has_alias=1
-fi
+let git_res = (^git config --global --get core.sshCommand | complete)
+let git_ssh = if $git_res.exit_code == 0 { $git_res.stdout | str trim } else { "" }
 
-printf '\n'
-gum style --bold "Current WSL2 SSH state:"
-printf '  git sshCmd     : %s\n' "${git_ssh:-(not set)}"
-printf '  bashrc aliases : %s\n' "$([ "$has_alias" -eq 1 ] && printf 'present' || printf '(not found)')"
-printf '\n'
+let bashrc    = ($nu.home-dir | path join ".bashrc")
+let targets   = ["alias ssh='ssh.exe'" "alias ssh-add='ssh-add.exe'"]
+let lines_in  = if ($bashrc | path exists) { open --raw $bashrc | lines } else { [] }
+let has_alias = ($targets | any {|t| $t in $lines_in })
 
-if [ -n "$git_ssh" ]; then
-  if gum confirm --default=false --affirmative "Yes, unset" --negative "Keep" "Unset global git core.sshCommand in WSL2?"; then
-    git config --global --unset core.sshCommand || true
-    gum log --level info "Unset core.sshCommand."
-  else
-    gum log --level warn "Kept core.sshCommand."
-  fi
-else
-  gum log --level info "core.sshCommand is not set."
-fi
+print ""
+^gum style --bold "Current WSL2 SSH state:"
+print $"  git sshCmd     : (if ($git_ssh | is-empty) { '(not set)' } else { $git_ssh })"
+print $"  bashrc aliases : (if $has_alias { 'present' } else { '(not found)' })"
+print ""
 
-if [ "$has_alias" -eq 1 ]; then
-  if gum confirm --default=false --affirmative "Yes, remove" --negative "Keep" "Remove ssh / ssh-add aliases from ~/.bashrc?"; then
-    tmp=$(mktemp)
-    grep -vxF -e "alias ssh='ssh.exe'" -e "alias ssh-add='ssh-add.exe'" "$HOME/.bashrc" > "$tmp" || true
-    cat "$tmp" > "$HOME/.bashrc"
-    rm -f "$tmp"
-    gum log --level info "Removed aliases from ~/.bashrc (run 'source ~/.bashrc' or reopen your terminal)."
-  else
-    gum log --level warn "Kept aliases in ~/.bashrc."
-  fi
-fi
-'''
+if not ($git_ssh | is-empty) {
+  let unset = try { ^gum confirm --default=false --affirmative "Yes, unset" --negative "Keep" "Unset global git core.sshCommand in WSL2?"; true } catch { false }
+  if $unset {
+    ^git config --global --unset core.sshCommand | complete | ignore
+    ^gum log --level info "Unset core.sshCommand."
+  } else {
+    ^gum log --level warn "Kept core.sshCommand."
+  }
+} else {
+  ^gum log --level info "core.sshCommand is not set."
+}
 
-[tasks."chezmoi:init"]
-hide = true
-interactive = true
-run = '''
-if command -v ssh.exe >/dev/null 2>&1; then
-  GIT_SSH_COMMAND="ssh.exe" chezmoi init git@github.com:allhingeslost/dotfiles.git
-else
-  chezmoi init git@github.com:allhingeslost/dotfiles.git
-fi
+if $has_alias {
+  let rm_alias = try { ^gum confirm --default=false --affirmative "Yes, remove" --negative "Keep" "Remove ssh / ssh-add aliases from ~/.bashrc?"; true } catch { false }
+  if $rm_alias {
+    let filtered = ($lines_in | where {|l| not ($l in $targets) })
+    let out = if ($filtered | is-empty) { "" } else { ($filtered | str join "\n") + "\n" }
+    $out | save -f $bashrc
+    ^gum log --level info "Removed aliases from ~/.bashrc (run 'source ~/.bashrc' or reopen your terminal)."
+  } else {
+    ^gum log --level warn "Kept aliases in ~/.bashrc."
+  }
+}
 '''
 
 [tasks."blesh:install"]
 hide = true
+extends = "nu"
 run = '''
-set -e
-dir="$HOME/.local/src/ble.sh"
-if [ ! -d "$dir/.git" ]; then
-  rm -rf "$dir"
-  git clone --recursive --depth 1 --shallow-submodules https://github.com/akinomyoga/ble.sh.git "$dir"
-fi
-make -C "$dir" install PREFIX="$HOME/.local"
+let dir = ($nu.home-dir | path join ".local" "src" "ble.sh")
+if not ($dir | path join ".git" | path exists) {
+  if ($dir | path exists) { rm -rf $dir }
+  ^git clone --recursive --depth 1 --shallow-submodules https://github.com/akinomyoga/ble.sh.git $dir
+}
+^make -C $dir install $"PREFIX=($nu.home-dir | path join '.local')"
 '''
 
 [tasks."blesh:update"]
 run = 'bash "$HOME/.local/share/blesh/ble.sh" --update'
-
-[tasks."git:clone"]
-interactive = true
-dir = "{{ cwd }}"
-run = '''
-set -eu
-
-git_ssh_url() {
-  host="$1"
-  slug=$(printf '%s' "$2" | sed 's#^/*##; s#/*$##')
-  base=$(printf '%s' "$slug" | sed 's/\.git$//')
-  case "$host" in
-    github)   printf 'git@github.com:%s.git' "$base" ;;
-    codeberg) printf 'git@codeberg.org:%s.git' "$base" ;;
-    gitlab)   printf 'git@gitlab.com:%s.git' "$base" ;;
-    tangled)
-      case "$slug" in
-        did:*) printf 'git@tangled.org:%s' "$slug" ;;
-        *)     printf 'git@tangled.org:%s' "$base" ;;
-      esac
-      ;;
-  esac
-}
-
-gum style --bold --border rounded --border-foreground 212 --padding "0 1" "Git Clone + Push Mirrors"
-
-# 1. Pick primary host
-primary=$(gum choose --header "Select primary host to clone from:" github codeberg tangled gitlab) || {
-  gum log --level warn "Cancelled."
-  exit 0
-}
-
-# 2. Ask for username/reponame
-if [ "$primary" = "tangled" ]; then
-  placeholder="e.g. handle.tngl.sh/repo or did:plc:... (Esc to cancel)"
-else
-  placeholder="e.g. username/reponame (Esc to cancel)"
-fi
-primary_slug=$(gum input --header "Repository on $primary" --placeholder "$placeholder") || {
-  gum log --level warn "Cancelled."
-  exit 0
-}
-primary_slug=$(printf '%s' "$primary_slug" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//; s#^/*##; s#/*$##')
-if [ -z "$primary_slug" ]; then
-  gum log --level error "Repository cannot be empty."
-  exit 1
-fi
-case "$primary_slug" in
-  */*) ;;
-  did:*)
-    if [ "$primary" != "tangled" ]; then
-      gum log --level error "Expected 'username/reponame' format."
-      exit 1
-    fi
-    ;;
-  *)
-    gum log --level error "Expected 'username/reponame' format."
-    exit 1
-    ;;
-esac
-
-primary_url=$(git_ssh_url "$primary" "$primary_slug")
-base_slug=$(printf '%s' "$primary_slug" | sed 's/\.git$//')
-repo_dir=$(basename "$base_slug")
-
-if [ -e "$repo_dir" ]; then
-  gum log --level error "Folder '$repo_dir' already exists in $(pwd)."
-  exit 1
-fi
-
-# 3. Optionally pick up to 3 outgoing push mirrors (Enter defaults to No)
-selected_mirrors=""
-if gum confirm --default=false --affirmative "Yes" --negative "No, clone only" "Add outgoing push mirrors?"; then
-  choices=""
-  for h in github codeberg tangled gitlab; do
-    [ "$h" = "$primary" ] || choices="${choices}${choices:+ }$h"
-  done
-  # shellcheck disable=SC2086
-  selected_mirrors=$(gum choose --no-limit --limit 3 --header "Select outgoing push mirrors (Space to toggle, Enter to continue):" $choices) || {
-    gum log --level warn "Cancelled."
-    exit 0
-  }
-fi
-
-# 4. Ask for slug per mirror
-mirror_urls=""
-for m in $selected_mirrors; do
-  case "$primary_slug" in
-    did:*) default_slug="" ;;
-    *)     default_slug="$base_slug" ;;
-  esac
-  if [ "$m" = "tangled" ]; then
-    m_placeholder="handle.tngl.sh/repo or did:plc:..."
-  else
-    m_placeholder="username/reponame"
-  fi
-  if ! m_slug=$(gum input --header "Mirror repo on $m (Enter keeps default, Esc skips)" --value "$default_slug" --placeholder "$m_placeholder"); then
-    gum log --level warn "Skipped mirror: $m"
-    continue
-  fi
-  m_slug=$(printf '%s' "$m_slug" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//; s#^/*##; s#/*$##')
-  if [ -z "$m_slug" ]; then
-    gum log --level warn "Empty slug — skipped mirror: $m"
-    continue
-  fi
-  m_url=$(git_ssh_url "$m" "$m_slug")
-  mirror_urls="${mirror_urls}${mirror_urls:+ }${m_url}"
-done
-
-# 5. Summary & confirm
-printf '\n'
-summary=$(printf 'Folder : %s/%s\nFetch  : %s\nPush   : %s' "$(pwd)" "$repo_dir" "$primary_url" "$primary_url")
-for u in $mirror_urls; do
-  summary=$(printf '%s\nPush   : %s' "$summary" "$u")
-done
-gum style --border rounded --border-foreground 214 --padding "0 1" "$summary"
-printf '\n'
-
-if ! gum confirm --affirmative "Clone now" --negative "Cancel" "Proceed?"; then
-  gum log --level warn "Cancelled."
-  exit 0
-fi
-
-# 6. Clone & configure push URLs
-git clone "$primary_url" "$repo_dir"
-
-if [ -n "$mirror_urls" ]; then
-  git -C "$repo_dir" remote set-url --add --push origin "$primary_url"
-  for u in $mirror_urls; do
-    git -C "$repo_dir" remote set-url --add --push origin "$u"
-  done
-fi
-
-printf '\n'
-gum log --level info "Cloned into '$repo_dir'. Configured remotes:"
-git -C "$repo_dir" remote -v
-if [ -n "$mirror_urls" ]; then
-  gum log --level info "Create the empty mirror repo(s) before running 'git push'."
-fi
-'''
-
-[tasks."jj:clone"]
-interactive = true
-dir = "{{ cwd }}"
-run = '''
-set -eu
-
-git_ssh_url() {
-  host="$1"
-  slug=$(printf '%s' "$2" | sed 's#^/*##; s#/*$##')
-  base=$(printf '%s' "$slug" | sed 's/\.git$//')
-  case "$host" in
-    github)   printf 'git@github.com:%s.git' "$base" ;;
-    codeberg) printf 'git@codeberg.org:%s.git' "$base" ;;
-    gitlab)   printf 'git@gitlab.com:%s.git' "$base" ;;
-    tangled)
-      case "$slug" in
-        did:*) printf 'git@tangled.org:%s' "$slug" ;;
-        *)     printf 'git@tangled.org:%s' "$base" ;;
-      esac
-      ;;
-  esac
-}
-
-gum style --bold --border rounded --border-foreground 212 --padding "0 1" "jj Git Clone + Push Mirrors"
-
-# 1. Pick primary host
-primary=$(gum choose --header "Select primary host to clone from:" github codeberg tangled gitlab) || {
-  gum log --level warn "Cancelled."
-  exit 0
-}
-
-# 2. Ask for username/reponame
-if [ "$primary" = "tangled" ]; then
-  placeholder="e.g. handle.tngl.sh/repo or did:plc:... (Esc to cancel)"
-else
-  placeholder="e.g. username/reponame (Esc to cancel)"
-fi
-primary_slug=$(gum input --header "Repository on $primary" --placeholder "$placeholder") || {
-  gum log --level warn "Cancelled."
-  exit 0
-}
-primary_slug=$(printf '%s' "$primary_slug" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//; s#^/*##; s#/*$##')
-if [ -z "$primary_slug" ]; then
-  gum log --level error "Repository cannot be empty."
-  exit 1
-fi
-case "$primary_slug" in
-  */*) ;;
-  did:*)
-    if [ "$primary" != "tangled" ]; then
-      gum log --level error "Expected 'username/reponame' format."
-      exit 1
-    fi
-    ;;
-  *)
-    gum log --level error "Expected 'username/reponame' format."
-    exit 1
-    ;;
-esac
-
-primary_url=$(git_ssh_url "$primary" "$primary_slug")
-base_slug=$(printf '%s' "$primary_slug" | sed 's/\.git$//')
-repo_dir=$(basename "$base_slug")
-
-if [ -e "$repo_dir" ]; then
-  gum log --level error "Folder '$repo_dir' already exists in $(pwd)."
-  exit 1
-fi
-
-# 3. Optionally pick up to 3 push mirror remotes (Enter defaults to No)
-selected_mirrors=""
-if gum confirm --default=false --affirmative "Yes" --negative "No, clone only" "Add outgoing push mirror remotes?"; then
-  choices=""
-  for h in github codeberg tangled gitlab; do
-    [ "$h" = "$primary" ] || choices="${choices}${choices:+ }$h"
-  done
-  # shellcheck disable=SC2086
-  selected_mirrors=$(gum choose --no-limit --limit 3 --header "Select push mirror remotes (Space to toggle, Enter to continue):" $choices) || {
-    gum log --level warn "Cancelled."
-    exit 0
-  }
-fi
-
-# 4. Ask for slug per mirror
-mirror_entries=""
-mirror_names=""
-for m in $selected_mirrors; do
-  case "$primary_slug" in
-    did:*) default_slug="" ;;
-    *)     default_slug="$base_slug" ;;
-  esac
-  if [ "$m" = "tangled" ]; then
-    m_placeholder="handle.tngl.sh/repo or did:plc:..."
-  else
-    m_placeholder="username/reponame"
-  fi
-  if ! m_slug=$(gum input --header "Mirror repo on $m (Enter keeps default, Esc skips)" --value "$default_slug" --placeholder "$m_placeholder"); then
-    gum log --level warn "Skipped mirror: $m"
-    continue
-  fi
-  m_slug=$(printf '%s' "$m_slug" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//; s#^/*##; s#/*$##')
-  if [ -z "$m_slug" ]; then
-    gum log --level warn "Empty slug — skipped mirror: $m"
-    continue
-  fi
-  m_url=$(git_ssh_url "$m" "$m_slug")
-  mirror_entries="${mirror_entries}${mirror_entries:+ }${m}=${m_url}"
-  mirror_names="${mirror_names}${mirror_names:+ }${m}"
-done
-
-# 5. Summary & confirm
-printf '\n'
-summary=$(printf 'Folder : %s/%s\norigin : %s' "$(pwd)" "$repo_dir" "$primary_url")
-for entry in $mirror_entries; do
-  m="${entry%%=*}"
-  u="${entry#*=}"
-  summary=$(printf '%s\n%s : %s' "$summary" "$m" "$u")
-done
-if [ -n "$mirror_names" ]; then
-  push_display="origin"
-  for m in $mirror_names; do
-    push_display="$push_display, $m"
-  done
-  summary=$(printf '%s\npush   : [%s]' "$summary" "$push_display")
-fi
-gum style --border rounded --border-foreground 214 --padding "0 1" "$summary"
-printf '\n'
-
-if ! gum confirm --affirmative "Clone now" --negative "Cancel" "Proceed?"; then
-  gum log --level warn "Cancelled."
-  exit 0
-fi
-
-# 6. Clone & configure jj remotes + default push list
-jj git clone "$primary_url" "$repo_dir"
-
-(
-  cd "$repo_dir"
-  if [ -n "$mirror_entries" ]; then
-    push_array="'origin'"
-    for entry in $mirror_entries; do
-      m="${entry%%=*}"
-      u="${entry#*=}"
-      jj git remote add "$m" "$u"
-      push_array="$push_array, '$m'"
-    done
-    jj config set --repo git.push "[$push_array]"
-  fi
-
-  printf '\n'
-  gum log --level info "Cloned into '$repo_dir'. Configured remotes:"
-  jj git remote list
-  if [ -n "$mirror_names" ]; then
-    gum log --level info "git.push = $(jj config get --repo git.push)"
-    gum log --level info "Create empty mirror repo(s) before pushing (first push: 'jj git push --bookmark main' or '--all')."
-  fi
-)
-'''
-
-[tasks."fnox:init"]
-run = "git clone git@github.com:allhingeslost/secrets.git ~/.config/fnox"
-
-[tasks."fnox:pull"]
-run = "git -C ~/.config/fnox pull --ff-only"
-
-[tasks."fnox:push"]
-run = """
-cd ~/.config/fnox
-git add -A
-git commit -m "$(date +'Sync: %b %d, %Y at %-I:%M %p')"
-git push
-"""
-
-[tasks."clean:npm"]
-run = [
-  "npm cache clean --force",
-  'rm -rf "${HOME}/.npm/_npx"',
-]
-
-[tasks."clean:pip"]
-run = "pip cache purge 2>/dev/null || true"
-
-[tasks."clean:cargo"]
-run = '''
-CARGO_DIR="${CARGO_HOME:-$HOME/.cargo}"
-rm -rf \
-  "$CARGO_DIR/registry/cache" \
-  "$CARGO_DIR/registry/src" \
-  "$CARGO_DIR/git/db" \
-  "$CARGO_DIR/git/checkouts"
-'''
-
-[tasks."clean:elixir"]
-run = '''
-HEX_DIR="${HEX_HOME:-$HOME/.hex}"
-CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}"
-rm -rf \
-  "$HEX_DIR/packages" \
-  "$HEX_DIR/cache.ets" \
-  "${MIX_INSTALL_DIR:-$CACHE_DIR/mix/installs}" \
-  "${REBAR_CACHE_DIR:-$CACHE_DIR/rebar3}"
-'''
 
 [tasks."clean:podman"]
 run = "podman system prune -af"
