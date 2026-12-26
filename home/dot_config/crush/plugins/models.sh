@@ -182,14 +182,7 @@ if (( need_build == 1 )) \
         end
       end;
 
-    ($catwalk_file[0] | if type == "array"  then map(.name = "Catwalk " + (.name // .id)) else [] end) as $catwalk |
-    ($mdev_file[0]    | if type == "object" then . else {} end) as $mdev |
-
-    [
-      $mdev | to_entries[] | .key as $pid | .value as $p |
-      select(is_unsupported_sdk($pid; ($p.npm // "")) | not) |
-      (($p.api // "") | if length > 0 then . else default_url($pid) end) as $base_url |
-      select($base_url != null and ($base_url | length) > 0) |
+    def mdev_models($p):
       [
         ($p.models // {}) | to_entries[] | .key as $mid | .value as $m |
         select(($m.limit.context // 0) > 0) |
@@ -211,12 +204,37 @@ if (( need_build == 1 )) \
             audio: ((($m.modalities.input // []) | index("audio")) != null)
           }
         }
-      ] as $models |
+      ];
+
+    ($catwalk_file[0] | if type == "array"  then . else [] end) as $raw_catwalk |
+    ($raw_catwalk | map(select(.id != null) | .id)) as $catwalk_ids |
+    ($mdev_file[0]    | if type == "object" then . else {} end) as $mdev |
+
+    [
+      $raw_catwalk[] | . as $cp |
+      (if ($cp.id | type) == "string" then ($mdev[$cp.id] // null) else null end) as $mp |
+      if ($mp != null and (is_unsupported_sdk($cp.id; ($mp.npm // "")) | not)) then
+        ($cp.models // []) as $existing_models |
+        ($existing_models | map(select(.id != null) | .id)) as $existing_mids |
+        [ mdev_models($mp)[] | select(($existing_mids | index(.id)) == null) ] as $extra_models |
+        $cp + { models: ($existing_models + $extra_models) }
+      else
+        $cp
+      end
+    ] as $catwalk |
+
+    [
+      $mdev | to_entries[] | .key as $pid | .value as $p |
+      select(($catwalk_ids | index($pid)) == null) |
+      select(is_unsupported_sdk($pid; ($p.npm // "")) | not) |
+      (($p.api // "") | if length > 0 then . else default_url($pid) end) as $base_url |
+      select($base_url != null and ($base_url | length) > 0) |
+      mdev_models($p) as $models |
       select(($models | length) > 0) |
       (($p.env // [])[0] // "") as $env_var |
       {
-        name: ("Models " + ($p.name // $pid)),
-        id: ("models-" + $pid),
+        name: ($p.name // $pid),
+        id: $pid,
         api_key: (if ($env_var | test("^[A-Za-z_][A-Za-z0-9_]*$")) then "$" + $env_var else "" end),
         api_endpoint: $base_url,
         type: crush_type($p.npm // ""),
