@@ -9,7 +9,7 @@ if command -v jq >/dev/null 2>&1; then
 elif command -v jaq >/dev/null 2>&1; then
   JQ=jaq
 else
-  return 0
+  return 0 2>/dev/null || exit 0
 fi
 
 if [[ -n "${XDG_CONFIG_HOME:-}" ]]; then
@@ -102,7 +102,7 @@ if (( need_fetch == 1 )); then
   fi
 fi
 
-[[ -f "$CATWALK_CACHE" || -f "$MODELS_CACHE" ]] || return 0
+[[ -f "$CATWALK_CACHE" || -f "$MODELS_CACHE" ]] || { return 0 2>/dev/null || exit 0; }
 
 if (( need_build == 1 )) \
   || [[ ! -f "$PROVIDERS_JSON" ]] \
@@ -122,6 +122,18 @@ if (( need_build == 1 )) \
   fi
 
   "$JQ" -n --slurpfile catwalk_file "$catwalk_src" --slurpfile mdev_file "$models_src" '
+    def as_obj:
+      if type == "object" then . else {} end;
+
+    def as_arr:
+      if type == "array" then . else [] end;
+
+    def has_val($arr; $v):
+      (([ ($arr | as_arr)[] | select(. == $v) ] | length) > 0);
+
+    def first_non_off($arr):
+      (([ ($arr | as_arr)[] | select(. != "none" and . != "off") ][0]) // ($arr | as_arr)[0]);
+
     def default_url($id):
       if   $id == "openai"    then "https://api.openai.com/v1"
       elif $id == "anthropic" then "https://api.anthropic.com/v1"
@@ -153,23 +165,24 @@ if (( need_build == 1 )) \
       end;
 
     def build_reasoning($m):
-      if ($m.reasoning != true) then
+      ($m | as_obj) as $mo |
+      if ($mo.reasoning != true) then
         { thinking: "never" }
       else
-        ($m.reasoning_options // []) as $opts |
-        (([ $opts[] | select(.type == "toggle") ] | length) > 0) as $has_toggle |
-        ([ $opts[] | select(.type == "effort") | (.values // [])[] ]) as $efforts |
+        ($mo.reasoning_options | as_arr) as $opts |
+        (([ $opts[] | select(type == "object" and .type == "toggle") ] | length) > 0) as $has_toggle |
+        ([ $opts[] | select(type == "object" and .type == "effort") | (.values | as_arr)[] ]) as $efforts |
         (
-          if ($has_toggle or (($efforts | index("none")) != null) or (($efforts | index("off")) != null))
+          if ($has_toggle or has_val($efforts; "none") or has_val($efforts; "off"))
           then "toggleable"
           else "always"
           end
         ) as $thinking |
         if ($efforts | length) > 0 then
           (
-            if   ($efforts | index("medium")) != null then "medium"
-            elif ($efforts | index("high"))   != null then "high"
-            else (([ $efforts[] | select(. != "none" and . != "off") ][0]) // $efforts[0])
+            if   has_val($efforts; "medium") then "medium"
+            elif has_val($efforts; "high")   then "high"
+            else first_non_off($efforts)
             end
           ) as $def_effort |
           {
@@ -184,39 +197,47 @@ if (( need_build == 1 )) \
 
     def mdev_models($p):
       [
-        ($p.models // {}) | to_entries[] | .key as $mid | .value as $m |
-        select(($m.limit.context // 0) > 0) |
-        select((($m.modalities.output // ["text"]) | index("text")) != null) |
+        (($p | as_obj).models | as_obj) | to_entries[] |
+        .key as $mid | .value as $m |
+        select(($m | type) == "object") |
+        ($m.limit | as_obj) as $limit |
+        ($m.cost | as_obj) as $cost |
+        ($m.modalities | as_obj) as $mod |
+        (($limit.context // 0) | if type == "number" then . else 0 end) as $ctx |
+        select($ctx > 0) |
+        (if ($mod.output | type) == "array" then $mod.output else ["text"] end) as $out_mods |
+        select(has_val($out_mods; "text")) |
+        (($limit.output // 0) | if type == "number" then . else 0 end) as $out_lim |
         {
           id: $mid,
           name: ($m.name // $mid),
           pricing: {
-            input: ($m.cost.input // 0),
-            output: ($m.cost.output // 0),
-            cache_create: ($m.cost.cache_write // 0),
-            cache_hit: ($m.cost.cache_read // 0)
+            input: ($cost.input // 0),
+            output: ($cost.output // 0),
+            cache_create: ($cost.cache_write // 0),
+            cache_hit: ($cost.cache_read // 0)
           },
-          context_window: ($m.limit.context | floor),
-          default_max_tokens: (if ($m.limit.output // 0) > 0 then ($m.limit.output | floor) else 8192 end),
+          context_window: ($ctx | floor),
+          default_max_tokens: (if $out_lim > 0 then ($out_lim | floor) else 8192 end),
           reasoning: build_reasoning($m),
           capabilities: {
-            vision: ((($m.modalities.input // []) | index("image")) != null),
-            audio: ((($m.modalities.input // []) | index("audio")) != null)
+            vision: has_val($mod.input; "image"),
+            audio: has_val($mod.input; "audio")
           }
         }
       ];
 
-    ($catwalk_file[0] | if type == "array"  then . else [] end) as $raw_catwalk |
-    ($raw_catwalk | map(select(.id != null) | .id)) as $catwalk_ids |
-    ($mdev_file[0]    | if type == "object" then . else {} end) as $mdev |
+    ($catwalk_file[0] | as_arr) as $raw_catwalk |
+    ($raw_catwalk | map(select(type == "object" and .id != null) | .id)) as $catwalk_ids |
+    ($mdev_file[0]    | as_obj) as $mdev |
 
     [
       $raw_catwalk[] | . as $cp |
-      (if ($cp.id | type) == "string" then ($mdev[$cp.id] // null) else null end) as $mp |
-      if ($mp != null and (is_unsupported_sdk($cp.id; ($mp.npm // "")) | not)) then
-        ($cp.models // []) as $existing_models |
-        ($existing_models | map(select(.id != null) | .id)) as $existing_mids |
-        [ mdev_models($mp)[] | select(($existing_mids | index(.id)) == null) ] as $extra_models |
+      (if ($cp | type) == "object" and ($cp.id | type) == "string" then ($mdev[$cp.id] // null) else null end) as $mp |
+      if (($mp | type) == "object" and (is_unsupported_sdk($cp.id; ($mp.npm // "")) | not)) then
+        ($cp.models | as_arr) as $existing_models |
+        ($existing_models | map(select(type == "object" and .id != null) | .id)) as $existing_mids |
+        [ mdev_models($mp)[] | select(has_val($existing_mids; .id) | not) ] as $extra_models |
         $cp + { models: ($existing_models + $extra_models) }
       else
         $cp
@@ -225,17 +246,18 @@ if (( need_build == 1 )) \
 
     [
       $mdev | to_entries[] | .key as $pid | .value as $p |
-      select(($catwalk_ids | index($pid)) == null) |
+      select(($p | type) == "object") |
+      select(has_val($catwalk_ids; $pid) | not) |
       select(is_unsupported_sdk($pid; ($p.npm // "")) | not) |
-      (($p.api // "") | if length > 0 then . else default_url($pid) end) as $base_url |
-      select($base_url != null and ($base_url | length) > 0) |
+      (($p.api // "") | if type == "string" and length > 0 then . else default_url($pid) end) as $base_url |
+      select(($base_url | type) == "string" and ($base_url | length) > 0) |
       mdev_models($p) as $models |
       select(($models | length) > 0) |
-      (($p.env // [])[0] // "") as $env_var |
+      (($p.env | as_arr)[0] // "") as $env_var |
       {
         name: ($p.name // $pid),
         id: $pid,
-        api_key: (if ($env_var | test("^[A-Za-z_][A-Za-z0-9_]*$")) then "$" + $env_var else "" end),
+        api_key: (if ($env_var | type) == "string" and ($env_var | test("^[A-Za-z_][A-Za-z0-9_]*$")) then "$" + $env_var else "" end),
         api_endpoint: $base_url,
         type: crush_type($p.npm // ""),
         default_large_model_id: $models[0].id,
