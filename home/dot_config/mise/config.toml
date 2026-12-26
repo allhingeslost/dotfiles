@@ -74,15 +74,18 @@ zoxide = "latest"
 shell = "nu -n --no-std-lib -c"
 
 [tasks.opencode]
-dir = "{{cwd}}"
+interactive = true
+dir = "{{ cwd }}"
 run = "fnox exec -- opencode --standalone"
 
 [tasks.crush]
-dir = "{{cwd}}"
+interactive = true
+dir = "{{ cwd }}"
 run = "fnox exec -- crush"
 
 [tasks.codewhale]
-dir = "{{cwd}}"
+interactive = true
+dir = "{{ cwd }}"
 run = "fnox exec -- codewhale"
 
 [tasks."chezmoi:init"]
