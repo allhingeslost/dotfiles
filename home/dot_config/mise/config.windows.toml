@@ -302,17 +302,17 @@ let git_ssh = ($ssh_exe | str replace --all '\' '/')
 
 # 5. Test GitHub SSH connection
 step "5/5 Test GitHub SSH"
-let test_code = try {
-  ^$ssh_exe -T git@github.com
-  0
-} catch {|e|
-  $e.exit_code? | default 1
-}
-if $test_code in [0 1] {
+let res = (^$ssh_exe -o StrictHostKeyChecking=accept-new -T git@github.com | complete)
+let output = $"($res.stdout)\n($res.stderr)" | str trim
+if ($res.exit_code in [0 1]) and ($output | str contains "successfully authenticated") {
   ^gum log --level info "GitHub SSH authentication succeeded."
 } else {
-  ^gum log --level error $"GitHub SSH test failed \(exit code ($test_code)\)."
-  exit $test_code
+  if not ($output | is-empty) {
+    print $output
+  }
+  let fail_code = if $res.exit_code == 0 { 1 } else { $res.exit_code }
+  ^gum log --level error $"GitHub SSH test failed \(exit code ($fail_code)\)."
+  exit $fail_code
 }
 '''
 
