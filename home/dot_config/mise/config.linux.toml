@@ -134,6 +134,17 @@ if $has_alias {
     ^gum log --level warn "Kept aliases in ~/.bashrc."
   }
 }
+
+print ""
+let rerun = try {
+  ^gum confirm --default=false --affirmative "Yes, run ssh:setup" --negative "No" "Re-run WSL2 ssh:setup now?"
+  true
+} catch {
+  false
+}
+if $rerun {
+  ^mise run ssh:setup
+}
 '''
 
 [tasks."blesh:install"]
