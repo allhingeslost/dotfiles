@@ -169,7 +169,6 @@ run = 'bash "$HOME/.local/share/blesh/ble.sh" --update'
 [tasks."git:clone"]
 interactive = true
 dir = "{{ cwd }}"
-description = "Clone a repo via SSH and optionally configure push mirrors"
 run = '''
 set -eu
 
