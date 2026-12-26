@@ -158,80 +158,112 @@ if (-not (Get-Command scoop -ErrorAction SilentlyContinue) -and -not (Test-Path 
 [tasks."ssh:setup"]
 interactive = true
 run = '''
-function Invoke-Step($name) {
-  mise run $name
+$ErrorActionPreference = 'Stop'
+$sshDir    = "$env:USERPROFILE\.ssh"
+$keyPath   = "$sshDir\id_ed25519"
+$pubPath   = "$keyPath.pub"
+$sshDirWin = 'C:\Windows\System32\OpenSSH'
+$sshExe    = "$sshDirWin\ssh.exe"
+$sshAdd    = "$sshDirWin\ssh-add.exe"
+$sshKeygen = "$sshDirWin\ssh-keygen.exe"
+
+function Invoke-Native {
+  param([scriptblock]$Command)
+  $prev = $ErrorActionPreference
+  $ErrorActionPreference = 'Continue'
+  try { & $Command } finally { $ErrorActionPreference = $prev }
+}
+
+function Write-Step([string]$Label) {
+  Write-Host ''
+  gum style --bold --foreground 212 "→ $Label"
+}
+
+gum style --bold --border rounded --border-foreground 212 --padding "0 1" "SSH Key Setup (id_ed25519)"
+
+# 1. Generate key
+Write-Step "1/5 Generate SSH key"
+if (Test-Path $keyPath) {
+  gum log --level info "Key already exists at $keyPath — skipping."
+} else {
+  $label = Invoke-Native {
+    gum input --header "Label / comment for SSH key" --placeholder "e.g. windows-laptop-2026 or noreply email (Esc to cancel)"
+  }
+  if ($LASTEXITCODE -ne 0) {
+    gum log --level warn "Cancelled."
+    exit 0
+  }
+  $label = "$label".Trim()
+  if ([string]::IsNullOrWhiteSpace($label)) {
+    gum log --level error "Label cannot be empty."
+    exit 1
+  }
+
+  New-Item -ItemType Directory -Path $sshDir -Force | Out-Null
+  & $sshKeygen -t ed25519 -C $label -f $keyPath
   if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 
-Invoke-Step 'ssh:keygen'
-Invoke-Step 'ssh:agent'
-Invoke-Step 'ssh:copy'
-Read-Host 'Add the key to GitHub, Tangled, and Codeberg, then press Enter to continue' | Out-Null
-Invoke-Step 'ssh:git'
-Invoke-Step 'ssh:test'
-'''
-
-[tasks."ssh:keygen"]
-hide = true
-interactive = true
-run = '''
-$keyPath = "$env:USERPROFILE\.ssh\id_ed25519"
-if (Test-Path $keyPath) {
-  Write-Host "Key already exists at $keyPath — skipping."
-  exit 0
-}
-$email = Read-Host 'Email for SSH key'
-if ([string]::IsNullOrWhiteSpace($email)) {
-  throw 'Email cannot be empty.'
-}
-ssh-keygen -t ed25519 -C $email -f $keyPath
-'''
-
-[tasks."ssh:agent"]
-hide = true
-interactive = true
-run = '''
-$svc = Get-Service -Name ssh-agent
+# 2. Ensure ssh-agent is running & load key
+Write-Step "2/5 Start ssh-agent & load key"
+$svc = Get-Service -Name ssh-agent -ErrorAction Stop
 if ($svc.StartType -ne 'Automatic' -or $svc.Status -ne 'Running') {
   $cmd = 'Get-Service -Name ssh-agent | Set-Service -StartupType Automatic; Start-Service ssh-agent'
   $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
   if ($isAdmin) {
     Invoke-Expression $cmd
   } else {
+    gum log --level info "Requesting admin rights to enable/start ssh-agent..."
     $proc = Start-Process powershell -Verb RunAs -Wait -PassThru -ArgumentList '-NoProfile', '-Command', "`"$cmd`""
     if ($proc.ExitCode -ne 0) {
-      throw "Failed to enable/start ssh-agent (exit code $($proc.ExitCode))."
+      gum log --level error "Failed to enable/start ssh-agent (exit code $($proc.ExitCode))."
+      exit $proc.ExitCode
     }
   }
 }
-C:\Windows\System32\OpenSSH\ssh-add.exe "$env:USERPROFILE\.ssh\id_ed25519"
-'''
+& $sshAdd $keyPath
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+gum log --level info "Loaded $keyPath into ssh-agent."
 
-[tasks."ssh:copy"]
-hide = true
-run = '''
-$pubKey = "$env:USERPROFILE\.ssh\id_ed25519.pub"
-if (-not (Test-Path $pubKey)) {
-  throw "Public key not found at $pubKey. Run 'mise run ssh:keygen' first."
+# 3. Copy public key & wait for upload
+Write-Step "3/5 Copy public key"
+if (-not (Test-Path $pubPath)) {
+  gum log --level error "Public key not found at $pubPath."
+  exit 1
 }
-Get-Content $pubKey | clip
-Write-Host 'Public key copied to clipboard.'
-Write-Host 'Add it at:'
-Write-Host '  GitHub   : https://github.com/settings/ssh/new'
-Write-Host '  Tangled  : https://tangled.org/settings/keys/new'
-Write-Host '  Codeberg : https://codeberg.org/user/settings/keys'
-'''
+(Get-Content -Path $pubPath -Raw).Trim() | Set-Clipboard
+gum log --level info "Public key copied to clipboard."
 
-[tasks."ssh:git"]
-hide = true
-run = 'git config --global core.sshCommand "C:/Windows/System32/OpenSSH/ssh.exe"'
+gum style --border rounded --border-foreground 214 --padding "0 1" `
+  "Add the copied public key to your Git hosts:" `
+  "  GitHub   : https://github.com/settings/ssh/new" `
+  "  Tangled  : https://tangled.org/settings/keys/new" `
+  "  Codeberg : https://codeberg.org/user/settings/keys"
+Write-Host ''
 
-[tasks."ssh:test"]
-hide = true
-interactive = true
-run = '''
-C:\Windows\System32\OpenSSH\ssh.exe -T git@github.com
-if ($LASTEXITCODE -eq 1) { exit 0 }
+Invoke-Native {
+  gum confirm --affirmative "Yes, continue" --negative "Stop here" "Have you added the key to your Git hosts?"
+}
+if ($LASTEXITCODE -ne 0) {
+  gum log --level warn "Stopped before Git config/test. Re-run 'mise run ssh:setup' when ready (existing key will be skipped)."
+  exit 0
+}
+
+# 4. Configure Git to use Windows OpenSSH
+Write-Step "4/5 Configure Git core.sshCommand"
+$gitSshPath = $sshExe -replace '\\', '/'
+git config --global core.sshCommand $gitSshPath
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+gum log --level info "Set core.sshCommand = $gitSshPath"
+
+# 5. Test GitHub SSH connection
+Write-Step "5/5 Test GitHub SSH"
+Invoke-Native { & $sshExe -T git@github.com }
+if ($LASTEXITCODE -eq 1 -or $LASTEXITCODE -eq 0) {
+  gum log --level info "GitHub SSH authentication succeeded."
+  exit 0
+}
+gum log --level error "GitHub SSH test failed (exit code $LASTEXITCODE)."
 exit $LASTEXITCODE
 '''
 
@@ -243,52 +275,65 @@ $keyPath = "$env:USERPROFILE\.ssh\id_ed25519"
 $pubPath = "$keyPath.pub"
 $sshAdd  = 'C:\Windows\System32\OpenSSH\ssh-add.exe'
 
-Write-Host 'Current SSH state:'
-Write-Host "  Private key : $(if (Test-Path $keyPath) { $keyPath } else { '(not found)' })"
-Write-Host "  Public key  : $(if (Test-Path $pubPath) { $pubPath } else { '(not found)' })"
-$gitSsh = git config --global --get core.sshCommand
-Write-Host "  git sshCmd  : $(if ($gitSsh) { $gitSsh } else { '(not set)' })"
+function Invoke-Native {
+  param([scriptblock]$Command)
+  $prev = $ErrorActionPreference
+  $ErrorActionPreference = 'Continue'
+  try { & $Command } finally { $ErrorActionPreference = $prev }
+}
+
+gum style --bold --border rounded --border-foreground 212 --padding "0 1" "SSH Key Reset (id_ed25519)"
+
+$privStatus  = if (Test-Path $keyPath) { $keyPath } else { '(not found)' }
+$pubStatus   = if (Test-Path $pubPath) { $pubPath } else { '(not found)' }
+$gitSsh      = Invoke-Native { git config --global --get core.sshCommand }
+$gitStatus   = if ($gitSsh) { $gitSsh } else { '(not set)' }
 
 $svc = Get-Service -Name ssh-agent -ErrorAction SilentlyContinue
 $agentRunning = ($svc -and $svc.Status -eq 'Running')
+
+Write-Host ''
+gum style --bold "Current SSH state:"
+Write-Host "  Private key : $privStatus"
+Write-Host "  Public key  : $pubStatus"
+Write-Host "  git sshCmd  : $gitStatus"
 if ($agentRunning) {
   Write-Host '  Loaded keys :'
-  & $sshAdd -l
+  Invoke-Native { & $sshAdd -l }
 } else {
   Write-Host '  ssh-agent   : (not running)'
 }
 
 Write-Host ''
-$confirm = Read-Host 'Type RESET to remove id_ed25519 from ssh-agent and delete the key pair'
-if ($confirm -cne 'RESET') {
-  Write-Host 'Cancelled.'
+$confirm = Invoke-Native { gum input --header "Delete id_ed25519 and unload it from ssh-agent?" --placeholder "Type RESET to confirm (Esc to cancel)" }
+if ($LASTEXITCODE -ne 0 -or $confirm -cne 'RESET') {
+  gum log --level warn "Cancelled."
   exit 0
 }
 
-# Remove from ssh-agent BEFORE deleting the file so -d can read the key
-if ($agentRunning -and (Test-Path $keyPath)) {
-  $prev = $ErrorActionPreference
-  $ErrorActionPreference = 'Continue'
-  & $sshAdd -d $keyPath
-  $ErrorActionPreference = $prev
+# Remove from ssh-agent BEFORE deleting the files so -d can read the key
+$agentTarget = if (Test-Path $keyPath) { $keyPath } elseif (Test-Path $pubPath) { $pubPath } else { $null }
+if ($agentRunning -and $agentTarget) {
+  Invoke-Native { & $sshAdd -d $agentTarget }
 }
 
 foreach ($f in $keyPath, $pubPath) {
   if (Test-Path $f) {
     Remove-Item -Path $f -Force
-    Write-Host "Deleted $f"
+    gum log --level info "Deleted $f"
   }
 }
 
 Write-Host ''
-Write-Host 'Note: Remember to delete the old public key from:'
-Write-Host '  GitHub   : https://github.com/settings/keys'
-Write-Host '  Tangled  : https://tangled.org/settings/keys'
-Write-Host '  Codeberg : https://codeberg.org/user/settings/keys'
+gum style --border rounded --border-foreground 214 --padding "0 1" `
+  "Remember to delete the old public key from:" `
+  "  GitHub   : https://github.com/settings/keys" `
+  "  Tangled  : https://tangled.org/settings/keys" `
+  "  Codeberg : https://codeberg.org/user/settings/keys"
 Write-Host ''
 
-$recreate = Read-Host 'Run ssh:setup now to generate a new key? (y/N)'
-if ($recreate -match '^[Yy]$') {
+Invoke-Native { gum confirm --default=false --affirmative "Yes, run ssh:setup" --negative "No" "Generate a new key now?" }
+if ($LASTEXITCODE -eq 0) {
   mise run ssh:setup
   if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }

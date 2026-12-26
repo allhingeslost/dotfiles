@@ -41,59 +41,102 @@ run = 'make -C "$HOME/.local/src/ble.sh" install PREFIX="$HOME/.local"'
 [tasks."ssh:setup"]
 interactive = true
 run = '''
-set -e
+set -eu
+
+step() {
+  printf '\n'
+  gum style --bold --foreground 212 "→ $1"
+}
+
+gum style --bold --border rounded --border-foreground 212 --padding "0 1" "WSL2 SSH Setup (via Windows ssh.exe)"
+
 if ! command -v ssh.exe >/dev/null 2>&1; then
-  echo "ssh.exe not found — these tasks are for WSL2 Ubuntu." >&2
+  gum log --level error "ssh.exe not found — these tasks are for WSL2 Ubuntu."
   exit 1
 fi
-mise run ssh:git
-mise run ssh:aliases
-mise run ssh:test
-'''
 
-[tasks."ssh:git"]
-hide = true
-run = '''
-command -v ssh.exe >/dev/null 2>&1 || { echo "ssh.exe not found (WSL2 only)." >&2; exit 1; }
+# 1. Configure Git to use Windows ssh.exe
+step "1/3 Configure Git core.sshCommand"
 git config --global core.sshCommand "ssh.exe"
-'''
+gum log --level info "Set core.sshCommand = ssh.exe"
 
-[tasks."ssh:aliases"]
-hide = true
-run = '''
-command -v ssh.exe >/dev/null 2>&1 || { echo "ssh.exe not found (WSL2 only)." >&2; exit 1; }
+# 2. Add ssh / ssh-add aliases to ~/.bashrc
+step "2/3 Add WSL2 SSH aliases to ~/.bashrc"
 touch "$HOME/.bashrc"
+added=0
 for line in "alias ssh='ssh.exe'" "alias ssh-add='ssh-add.exe'"; do
-  grep -qxF "$line" "$HOME/.bashrc" || echo "$line" >> "$HOME/.bashrc"
+  if ! grep -qxF "$line" "$HOME/.bashrc"; then
+    printf '%s\n' "$line" >> "$HOME/.bashrc"
+    gum log --level info "Added: $line"
+    added=1
+  fi
 done
-echo "Done. Run: source ~/.bashrc"
-'''
+if [ "$added" -eq 0 ]; then
+  gum log --level info "Aliases already present in ~/.bashrc — skipping."
+else
+  gum style --border rounded --border-foreground 214 --padding "0 1" \
+    "Run this to activate the aliases in your current shell:" \
+    "  source ~/.bashrc"
+fi
 
-[tasks."ssh:test"]
-hide = true
-interactive = true
-run = '''
-command -v ssh.exe >/dev/null 2>&1 || { echo "ssh.exe not found (WSL2 only)." >&2; exit 1; }
+# 3. Test GitHub SSH via Windows ssh.exe
+step "3/3 Test GitHub SSH"
 set +e
 ssh.exe -T git@github.com
 status=$?
-if [ "$status" -eq 1 ]; then
+set -e
+
+if [ "$status" -eq 1 ] || [ "$status" -eq 0 ]; then
+  gum log --level info "GitHub SSH authentication succeeded."
   exit 0
 fi
+gum log --level error "GitHub SSH test failed (exit code $status)."
 exit "$status"
 '''
 
 [tasks."ssh:reset"]
 interactive = true
 run = '''
-set -e
-echo "WSL2 shares your Windows SSH key via ssh.exe."
-echo "To delete/replace the key itself, run 'mise run ssh:reset' on Windows."
-echo
-read -r -p "Unset global git core.sshCommand in WSL2? (y/N) " ans
-if [[ "$ans" =~ ^[Yy]$ ]]; then
-  git config --global --unset core.sshCommand || true
-  echo "Unset core.sshCommand."
+set -eu
+
+gum style --bold --border rounded --border-foreground 212 --padding "0 1" "WSL2 SSH Reset"
+gum style --border rounded --border-foreground 214 --padding "0 1" \
+  "WSL2 shares your Windows SSH key via ssh.exe." \
+  "To delete or replace the key itself, run 'mise run ssh:reset' on Windows."
+
+git_ssh=$(git config --global --get core.sshCommand 2>/dev/null || true)
+has_alias=0
+if [ -f "$HOME/.bashrc" ] && grep -qE "^alias (ssh='ssh\.exe'|ssh-add='ssh-add\.exe')$" "$HOME/.bashrc"; then
+  has_alias=1
+fi
+
+printf '\n'
+gum style --bold "Current WSL2 SSH state:"
+printf '  git sshCmd     : %s\n' "${git_ssh:-(not set)}"
+printf '  bashrc aliases : %s\n' "$([ "$has_alias" -eq 1 ] && printf 'present' || printf '(not found)')"
+printf '\n'
+
+if [ -n "$git_ssh" ]; then
+  if gum confirm --default=false --affirmative "Yes, unset" --negative "Keep" "Unset global git core.sshCommand in WSL2?"; then
+    git config --global --unset core.sshCommand || true
+    gum log --level info "Unset core.sshCommand."
+  else
+    gum log --level warn "Kept core.sshCommand."
+  fi
+else
+  gum log --level info "core.sshCommand is not set."
+fi
+
+if [ "$has_alias" -eq 1 ]; then
+  if gum confirm --default=false --affirmative "Yes, remove" --negative "Keep" "Remove ssh / ssh-add aliases from ~/.bashrc?"; then
+    tmp=$(mktemp)
+    grep -vxF -e "alias ssh='ssh.exe'" -e "alias ssh-add='ssh-add.exe'" "$HOME/.bashrc" > "$tmp" || true
+    cat "$tmp" > "$HOME/.bashrc"
+    rm -f "$tmp"
+    gum log --level info "Removed aliases from ~/.bashrc (run 'source ~/.bashrc' or reopen your terminal)."
+  else
+    gum log --level warn "Kept aliases in ~/.bashrc."
+  fi
 fi
 '''
 
