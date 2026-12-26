@@ -39,7 +39,6 @@ submodules = true
 run = 'make -C "$HOME/.local/src/ble.sh" install PREFIX="$HOME/.local"'
 
 [tasks."ssh:setup"]
-extends = "nu"
 interactive = true
 run = '''
 def step [label: string] {
@@ -90,7 +89,6 @@ if $status in [0 1] {
 '''
 
 [tasks."ssh:reset"]
-extends = "nu"
 interactive = true
 run = '''
 ^gum style --bold --border rounded --border-foreground 212 --padding "0 1" "WSL2 SSH Reset"
@@ -139,8 +137,6 @@ if $has_alias {
 '''
 
 [tasks."blesh:install"]
-hide = true
-extends = "nu"
 run = '''
 let dir = ($nu.home-dir | path join ".local" "src" "ble.sh")
 if not ($dir | path join ".git" | path exists) {
@@ -151,7 +147,7 @@ if not ($dir | path join ".git" | path exists) {
 '''
 
 [tasks."blesh:update"]
-run = 'bash "$HOME/.local/share/blesh/ble.sh" --update'
+run = '^bash ($nu.home-dir | path join ".local" "share" "blesh" "ble.sh") --update'
 
 [tasks."clean:podman"]
 run = "podman system prune -af"

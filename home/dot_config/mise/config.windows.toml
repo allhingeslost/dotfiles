@@ -155,8 +155,54 @@ if (-not (Get-Command scoop -ErrorAction SilentlyContinue) -and -not (Test-Path 
 "scoop:extras/yaak" = "latest"
 "scoop:extras/zed" = "latest"
 
+
+[tasks.winutil]
+hide = true
+run = '''
+if ((^net session | complete).exit_code == 0) {
+  ^powershell -NoProfile -Command "irm 'https://christitus.com/win' | iex"
+} else {
+  let ps = r#'$c = "irm 'https://christitus.com/win' | iex"; Start-Process powershell -Verb RunAs -ArgumentList '-NoProfile', '-Command', ([char]34 + $c + [char]34)'#
+  ^powershell -NoProfile -Command $ps
+}
+'''
+
+[tasks."edge:uninstall"]
+hide = true
+run = '''
+if ((^winget list --id Microsoft.Edge --exact --source winget --accept-source-agreements | complete).exit_code != 0) {
+  print "Microsoft Edge is already uninstalled."
+  exit 0
+}
+^winget uninstall --id Microsoft.Edge --exact --source winget --accept-source-agreements
+'''
+
+[tasks."search:disable"]
+hide = true
+run = '''
+let qc = (^sc.exe qc WSearch | complete)
+if $qc.exit_code != 0 {
+  print "WSearch service not found."
+  exit 0
+}
+let is_disabled = ($qc.stdout | str contains "DISABLED")
+let is_stopped  = ((^sc.exe query WSearch | complete).stdout | str contains "STOPPED")
+if $is_disabled and $is_stopped {
+  print "Windows Search indexing (WSearch) is already stopped and disabled."
+  exit 0
+}
+
+let cmd = "sc stop WSearch & sc config WSearch start= disabled"
+if ((^net session | complete).exit_code == 0) {
+  ^cmd.exe /c $cmd
+} else {
+  let ps_uac = '$p = Start-Process cmd.exe -Verb RunAs -Wait -PassThru -ArgumentList "/c", "' + $cmd + '"; exit $p.ExitCode'
+  ^powershell -NoProfile -Command $ps_uac
+}
+print "Windows Search indexing (WSearch) stopped and disabled."
+'''
+
 [tasks."ssh:setup"]
-extends = "nu"
 interactive = true
 run = '''
 def step [label: string] {
@@ -271,7 +317,6 @@ if $test_code in [0 1] {
 '''
 
 [tasks."ssh:reset"]
-extends = "nu"
 interactive = true
 run = '''
 let key_path = ($nu.home-dir | path join ".ssh" "id_ed25519")
@@ -354,61 +399,11 @@ if $rerun {
 }
 '''
 
-[tasks.winutil]
-hide = true
-run = '''
-$cmd = "irm 'https://christitus.com/win' | iex"
-$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-if ($isAdmin) {
-  Invoke-Expression $cmd
-} else {
-  Start-Process powershell -Verb RunAs -ArgumentList '-NoProfile', '-Command', "`"$cmd`""
-}
-'''
-
-[tasks."edge:uninstall"]
-hide = true
-extends = "nu"
-run = '''
-if ((^winget list --id Microsoft.Edge --exact --source winget --accept-source-agreements | complete).exit_code != 0) {
-  print "Microsoft Edge is already uninstalled."
-  exit 0
-}
-^winget uninstall --id Microsoft.Edge --exact --source winget --accept-source-agreements
-'''
-
-[tasks."search:disable"]
-hide = true
-extends = "nu"
-run = '''
-let qc = (^sc.exe qc WSearch | complete)
-if $qc.exit_code != 0 {
-  print "WSearch service not found."
-  exit 0
-}
-let is_disabled = ($qc.stdout | str contains "DISABLED")
-let is_stopped  = ((^sc.exe query WSearch | complete).stdout | str contains "STOPPED")
-if $is_disabled and $is_stopped {
-  print "Windows Search indexing (WSearch) is already stopped and disabled."
-  exit 0
-}
-
-let cmd = "sc stop WSearch & sc config WSearch start= disabled"
-if ((^net session | complete).exit_code == 0) {
-  ^cmd.exe /c $cmd
-} else {
-  let ps_uac = '$p = Start-Process cmd.exe -Verb RunAs -Wait -PassThru -ArgumentList "/c", "' + $cmd + '"; exit $p.ExitCode'
-  ^powershell -NoProfile -Command $ps_uac
-}
-print "Windows Search indexing (WSearch) stopped and disabled."
-'''
-
 [tasks."naut:install"]
 hide = true
 alias = "naut:update"
 
 [tasks."naut:update"]
-extends = "nu"
 run = '''
 let page_url      = 'https://antovsky.itch.io/naut'
 let install_dir   = ($env.LOCALAPPDATA | path join "Naut")
@@ -545,8 +540,8 @@ run = "winget upgrade --id Microsoft.AppInstaller --exact --accept-source-agreem
 
 [tasks."clean:scoop"]
 run = [
-  "scoop cache rm *",
-  "scoop cleanup *",
+  "scoop cache rm '*'",
+  "scoop cleanup '*'",
 ]
 
 [tasks."clean:wslc"]

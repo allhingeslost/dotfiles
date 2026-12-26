@@ -70,7 +70,7 @@ zellij = "latest"
 zig = "latest"
 zoxide = "latest"
 
-[task_templates.nu]
+[task_config]
 shell = "nu -n --no-std-lib -c"
 
 [tasks.opencode]
@@ -87,7 +87,6 @@ run = "fnox exec -- codewhale"
 
 [tasks."chezmoi:init"]
 hide = true
-extends = "nu"
 interactive = true
 run = '''
 let ssh = if $nu.os-info.name == 'windows' {
@@ -115,7 +114,6 @@ run = "chezmoi re-add"
 run = "chezmoi push"
 
 [tasks."fnox:init"]
-extends = "nu"
 run = '''
 let dir = if $nu.os-info.name == 'windows' {
   $env.LOCALAPPDATA | path join "fnox"
@@ -129,7 +127,6 @@ let dir = if $nu.os-info.name == 'windows' {
 '''
 
 [tasks."fnox:pull"]
-extends = "nu"
 run = '''
 let dir = if $nu.os-info.name == 'windows' {
   $env.LOCALAPPDATA | path join "fnox"
@@ -143,7 +140,6 @@ let dir = if $nu.os-info.name == 'windows' {
 '''
 
 [tasks."fnox:push"]
-extends = "nu"
 run = '''
 let dir = if $nu.os-info.name == 'windows' {
   $env.LOCALAPPDATA | path join "fnox"
@@ -159,7 +155,6 @@ let dir = if $nu.os-info.name == 'windows' {
 '''
 
 [tasks."git:clone"]
-extends = "nu"
 interactive = true
 dir = "{{ cwd }}"
 run = '''
@@ -335,7 +330,6 @@ if not ($mirrors | is-empty) {
 '''
 
 [tasks."jj:clone"]
-extends = "nu"
 interactive = true
 dir = "{{ cwd }}"
 run = '''
@@ -542,7 +536,6 @@ run = [
 ]
 
 [tasks."clean:npm"]
-extends = "nu"
 run = '''
 if (which npm | is-empty) { exit 0 }
 ^npm cache clean --force
@@ -551,7 +544,6 @@ if ($npx_dir | path exists) { rm -rf $npx_dir }
 '''
 
 [tasks."clean:pip"]
-extends = "nu"
 run = '''
 if not (which pip | is-empty) {
   ^pip cache purge | complete | ignore
@@ -559,7 +551,6 @@ if not (which pip | is-empty) {
 '''
 
 [tasks."clean:cargo"]
-extends = "nu"
 run = '''
 let cargo_dir = if ($env.CARGO_HOME? | is-empty) {
   $nu.home-dir | path join ".cargo"
@@ -580,7 +571,6 @@ let cargo_dir = if ($env.CARGO_HOME? | is-empty) {
 '''
 
 [tasks."clean:elixir"]
-extends = "nu"
 run = '''
 let cache_root = match $nu.os-info.name {
   'windows' => $env.LOCALAPPDATA
