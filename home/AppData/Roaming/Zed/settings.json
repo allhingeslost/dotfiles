@@ -61,6 +61,7 @@
     "marksman": true,
     "sql": true,
     "toml": true,
+    "harper": true,
   },
   "auto_update_extensions": {
     "material-icon-theme": true,
@@ -73,6 +74,7 @@
     "marksman": true,
     "sql": true,
     "toml": true,
+    "harper": true,
   },
   "autosave": {
     "after_delay": {
