@@ -1,4 +1,3 @@
-aaron-bond.better-comments
 astral-sh.ty
 astro-build.astro-vscode
 biomejs.biome
@@ -12,7 +11,6 @@ fill-labs.dependi
 foam.foam-vscode
 golang.go
 llvm-vs-code-extensions.vscode-clangd
-mikestead.dotenv
 ms-azuretools.vscode-containers
 ms-azuretools.vscode-docker
 ms-python.debugpy
