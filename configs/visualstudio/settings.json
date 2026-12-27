@@ -1,4 +1,7 @@
 {
+  "languages.defaults.general.wordWrapVisualGlyphs": true,
+  "windowsFormsDesigner.general.refactoring.enableRefactoringOnRename": true,
+  "environment.accounts.runAsWarning": true,
   "environment.terminal.profiles": [
     {
       "displayName": "Developer PowerShell 7",
@@ -19,25 +22,23 @@
       "displayName": "Ubuntu",
       "location": "C:\\WINDOWS\\system32\\wsl.exe",
       "arguments": "-d Ubuntu"
+    },
+    {
+      "displayName": "docker-desktop",
+      "location": "C:\\WINDOWS\\system32\\wsl.exe",
+      "arguments": "-d docker-desktop"
     }
   ],
-  "languages.defaults.general.wordWrapVisualGlyphs": true,
-  "windowsFormsDesigner.general.refactoring.enableRefactoringOnRename": true,
-  "environment.accounts.runAsWarning": true,
   "environment.visualExperience.colorTheme": "one-dark-pro-2026",
   "textEditor.codeCompletions.general.codeCompletionsProviders": [],
   "textEditor.codeCompletions.general.codeCompletionsInvocation": "manual",
-  "languages.cpp.intelliSense.references.maxFindReferencesThreads": 7,
-  "languages.cpp.intelliSense.maximumCachedTranslationUnits": 11,
-  "languages.cpp.intelliSense.browsingNavigation.wholeCodebaseSemanticIndex.maximumWorkerThreads": 4,
   "environment.documents.autoSave": true,
-  "environment.terminal.profiles+defaultItemIndex": 0,
+  "environment.visualExperience.hideCopilotBadge": true,
   "languages.xml.advanced.schemaCacheLocation": "%VsInstallDir%\\xml\\Schemas",
   "environment.fontsAndColors.folderDifference.font": "Segoe UI",
   "environment.fontsAndColors.folderDifference.fontSize": 9,
   "environment.fontsAndColors.textEditor.font": "JetBrainsMono NFM",
   "environment.fontsAndColors.textEditor.fontSize": 12,
-  "environment.visualExperience.hideCopilotBadge": true,
   "environment.fontsAndColors.terminal.font": "JetBrainsMono NFM",
   "environment.fontsAndColors.terminal.fontSize": 12
 }
