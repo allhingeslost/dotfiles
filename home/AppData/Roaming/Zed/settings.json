@@ -15,9 +15,6 @@
   },
   "show_edit_predictions": false,
   "copilot": {},
-  "title_bar": {
-    "show_sign_in": false,
-  },
   "project_panel": {
     "dock": "left"
   },
@@ -25,7 +22,6 @@
     "dock": "left"
   },
   "collaboration_panel": {
-    "button": false,
     "dock": "left"
   },
   "git_panel": {
