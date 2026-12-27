@@ -1,7 +1,9 @@
 aaron-bond.better-comments
+astral-sh.ty
 astro-build.astro-vscode
 biomejs.biome
 bradlc.vscode-tailwindcss
+charliermarsh.ruff
 dart-code.dart-code
 dart-code.flutter
 docker.docker
