@@ -8,5 +8,6 @@ args = [
     "-NoLogo",
     "-NoProfile",
     "-ExecutionPolicy", "Bypass",
-    "-File", {{ joinPath .chezmoi.workingTree "hooks/vscode/export-extension.ps1" | quote }}
+    "-Command",
+    {{ printf "& '%s'; & '%s'" (joinPath .chezmoi.workingTree "hooks/vscode/export-extension.ps1" | replace "'" "''") (joinPath .chezmoi.workingTree "hooks/visualstudio/export-settings.ps1" | replace "'" "''") | quote }}
 ]
