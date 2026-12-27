@@ -1,0 +1,43 @@
+{
+  "environment.terminal.profiles": [
+    {
+      "displayName": "Developer PowerShell 7",
+      "location": "C:\\Program Files\\PowerShell\\7\\pwsh.exe",
+      "arguments": "-NoExit -Command \"& { Import-Module \"\"\"$env:VSAPPIDDIR\\..\\Tools\\Microsoft.VisualStudio.DevShell.dll\"\"\"; Enter-VsDevShell -SkipAutomaticLocation -SetDefaultWindowTitle -InstallPath $env:VSAPPIDDIR\\..\\..\\}\""
+    },
+    {
+      "displayName": "Developer PowerShell",
+      "location": "C:\\WINDOWS\\system32\\WindowsPowerShell\\v1.0\\powershell.exe",
+      "arguments": "-NoExit -Command \"& { Import-Module \"\"\"$env:VSAPPIDDIR\\..\\Tools\\Microsoft.VisualStudio.DevShell.dll\"\"\"; Enter-VsDevShell -SkipAutomaticLocation -SetDefaultWindowTitle -InstallPath $env:VSAPPIDDIR\\..\\..\\}\""
+    },
+    {
+      "displayName": "Developer Command Prompt",
+      "location": "C:\\WINDOWS\\system32\\cmd.exe",
+      "arguments": "/k \"\"%VSAPPIDDIR%\\..\\Tools\\VsDevCmd.bat\""
+    },
+    {
+      "displayName": "Ubuntu",
+      "location": "C:\\WINDOWS\\system32\\wsl.exe",
+      "arguments": "-d Ubuntu"
+    }
+  ],
+  "languages.defaults.general.wordWrapVisualGlyphs": true,
+  "windowsFormsDesigner.general.refactoring.enableRefactoringOnRename": true,
+  "environment.accounts.runAsWarning": true,
+  "environment.visualExperience.colorTheme": "one-dark-pro-2026",
+  "textEditor.codeCompletions.general.codeCompletionsProviders": [],
+  "textEditor.codeCompletions.general.codeCompletionsInvocation": "manual",
+  "languages.cpp.intelliSense.references.maxFindReferencesThreads": 7,
+  "languages.cpp.intelliSense.maximumCachedTranslationUnits": 11,
+  "languages.cpp.intelliSense.browsingNavigation.wholeCodebaseSemanticIndex.maximumWorkerThreads": 4,
+  "environment.documents.autoSave": true,
+  "environment.terminal.profiles+defaultItemIndex": 0,
+  "languages.xml.advanced.schemaCacheLocation": "%VsInstallDir%\\xml\\Schemas",
+  "environment.fontsAndColors.folderDifference.font": "Segoe UI",
+  "environment.fontsAndColors.folderDifference.fontSize": 9,
+  "environment.fontsAndColors.textEditor.font": "JetBrainsMono NFM",
+  "environment.fontsAndColors.textEditor.fontSize": 12,
+  "environment.visualExperience.hideCopilotBadge": true,
+  "environment.fontsAndColors.terminal.font": "JetBrainsMono NFM",
+  "environment.fontsAndColors.terminal.fontSize": 12
+}
