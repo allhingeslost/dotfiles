@@ -22,11 +22,6 @@
       "displayName": "Ubuntu",
       "location": "C:\\WINDOWS\\system32\\wsl.exe",
       "arguments": "-d Ubuntu"
-    },
-    {
-      "displayName": "docker-desktop",
-      "location": "C:\\WINDOWS\\system32\\wsl.exe",
-      "arguments": "-d docker-desktop"
     }
   ],
   "environment.visualExperience.colorTheme": "one-dark-pro-2026",
@@ -40,5 +35,6 @@
   "environment.fontsAndColors.textEditor.font": "JetBrainsMono NFM",
   "environment.fontsAndColors.textEditor.fontSize": 12,
   "environment.fontsAndColors.terminal.font": "JetBrainsMono NFM",
-  "environment.fontsAndColors.terminal.fontSize": 12
+  "environment.fontsAndColors.terminal.fontSize": 12,
+  "environment.terminal.profiles+defaultItemIndex": 0
 }
