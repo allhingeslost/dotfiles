@@ -1,4 +1,5 @@
 [settings]
+jobs = 1
 task.quiet = true
 
 [tool_alias]
