@@ -1,15 +1,13 @@
-{{- if ne .chezmoi.os "windows" }}
-AppData
-Documents
-scoop
-.wslconfig
-.chezmoiscripts/windows/**
-{{- end }}
-
 {{- if eq .chezmoi.os "windows" }}
 .config/zed
 .config/sublime-text
 .config/nvim
 .config/jj
 .bashrc
+{{- else }}
+AppData
+Documents
+scoop
+.wslconfig
+.chezmoiscripts/windows/**
 {{- end }}
