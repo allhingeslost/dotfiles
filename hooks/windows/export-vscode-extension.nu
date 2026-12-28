@@ -11,7 +11,7 @@ let ext_file = ($repo_root | path join "configs" "vscode" "extensions.txt")
 let current = (
     ^code --list-extensions
     | lines
-    | each { str trim | str downcase }
+    | each { str trim | str lowercase }
     | where { $in != "" }
     | sort
     | uniq
