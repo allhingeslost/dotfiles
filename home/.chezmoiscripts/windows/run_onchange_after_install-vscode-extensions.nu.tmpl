@@ -1,4 +1,4 @@
-{{- $extPath := joinPath .chezmoi.workingTree "configs/vscode/extensions.txt" -}}
+{{- $extPath := joinPath .chezmoi.workingTree "configs/windows/vscode-extensions.txt" -}}
 #!/usr/bin/env nu
 # vscode-extensions hash: {{ include $extPath | sha256sum }}
 

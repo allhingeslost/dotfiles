@@ -1,4 +1,4 @@
-{{- $vsPath := joinPath .chezmoi.workingTree "configs/visualstudio/settings.json" -}}
+{{- $vsPath := joinPath .chezmoi.workingTree "configs/windows/visualstudio-settings.json" -}}
 #!/usr/bin/env nu
 # vs-settings hash: {{ include $vsPath | sha256sum }}
 
