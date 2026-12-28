@@ -158,7 +158,7 @@ def cz-push [] {
 let src_res = (^chezmoi source-path | complete)
 let source = if $src_res.exit_code == 0 { $src_res.stdout | str trim } else { "(not initialized)" }
 
-^gum style --bold --border rounded --border-foreground 212 --padding "0 1" "chezmoi"
+^gum style --bold --border rounded --border-foreground 212 --padding "0 1" "Chezmoi"
 print $"  source : ($source)"
 print $"  repo   : ($REPO)"
 print ""
@@ -241,7 +241,7 @@ def fnox-push [] {
 let dir = (fnox-dir)
 let cloned = ($dir | path join ".git" | path exists)
 
-^gum style --bold --border rounded --border-foreground 212 --padding "0 1" "fnox"
+^gum style --bold --border rounded --border-foreground 212 --padding "0 1" "Fnox"
 print $"  dir  : ($dir)"
 print $"  repo : ($REPO)"
 print $"  state: (if $cloned { 'cloned' } else { '(not initialized)' })"
@@ -863,7 +863,7 @@ def all-cleaners [] {
   ]
 }
 
-^gum style --bold --border rounded --border-foreground 212 --padding "0 1" $"Dev Cleaner ($nu.os-info.name)"
+^gum style --bold --border rounded --border-foreground 212 --padding "0 1" $"Dev Tools Cleaner"
 
 let os = $nu.os-info.name
 let available = (
