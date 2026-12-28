@@ -110,7 +110,7 @@ def ssh-reset [] {
   ^gum style --bold --border rounded --border-foreground 212 --padding "0 1" "WSL2 SSH Reset"
   ^gum style --border rounded --border-foreground 214 --padding "0 1" ...[
     "WSL2 shares your Windows SSH key via ssh.exe."
-    "To delete or replace the key itself, run 'mise run ssh' and pick Reset on Windows."
+    "To delete or replace the key itself, run 'mise run ssh' and pick reset on Windows."
   ]
 
   let git_res = (^git config --global --get core.sshCommand | complete)
@@ -149,19 +149,26 @@ def ssh-reset [] {
   }
 }
 
-mut next = ((try { ^gum choose --header "WSL2 SSH — pick an action:" "Setup" "Reset" "Quit" } catch { "" }) | str trim)
+let menu = [
+  $"('setup' | fill -a left -w 6)  — configure git ssh.exe, add ~/.bashrc aliases & test github"
+  $"('reset' | fill -a left -w 6)  — unset git core.sshCommand & remove ~/.bashrc aliases"
+  $"('quit'  | fill -a left -w 6)  — exit without changes"
+]
 
-while ($next != "" and $next != "Quit") {
+let picked = ((try { ^gum choose --header "WSL2 SSH — pick an action:" ...$menu } catch { "" }) | str trim)
+mut next = if ($picked | is-empty) { "" } else { $picked | split row " " | first }
+
+while ($next != "" and $next != "quit") {
   match $next {
-    "Setup" => {
+    "setup" => {
       ssh-setup
       break
     }
-    "Reset" => {
+    "reset" => {
       ssh-reset
       print ""
       if (confirm "Re-run WSL2 SSH setup now?" --affirmative "Yes, run setup" --negative "No") {
-        $next = "Setup"
+        $next = "setup"
       } else {
         break
       }
@@ -176,6 +183,8 @@ while ($next != "" and $next != "Quit") {
 [tasks.blesh]
 interactive = true
 run = '''
+const BLESH_REPO = "https://github.com/akinomyoga/ble.sh.git"
+
 def step [label: string] {
   print ""
   ^gum style --bold --foreground 212 $"→ ($label)"
@@ -197,7 +206,7 @@ def blesh-install [] {
     if ($p.src | path exists) {
       rm -rf $p.src
     }
-    ^git clone --recursive --depth 1 --shallow-submodules https://github.com/akinomyoga/ble.sh.git $p.src
+    ^git clone --recursive --depth 1 --shallow-submodules $BLESH_REPO $p.src
   } else {
     ^gum log --level info $"Source repo already exists at ($p.src)"
   }
@@ -225,20 +234,28 @@ let installed = ($p.bin | path exists)
 
 ^gum style --bold --border rounded --border-foreground 212 --padding "0 1" "ble.sh"
 print $"  installed : (if $installed { $p.bin } else { '(not installed)' })"
-print $"  source    : (if ($p.src | path join '.git' | path exists) { $p.src } else { '(not cloned)' })"
+print $"  source    : ($BLESH_REPO)"
 print ""
 
 let choices = if $installed {
-  ["Update" "Reinstall" "Quit"]
+  [
+    $"('update'    | fill -a left -w 9)  — update installed ble.sh via --update"
+    $"('reinstall' | fill -a left -w 9)  — clone & reinstall ble.sh to ~/.local"
+    $"('quit'      | fill -a left -w 9)  — exit without changes"
+  ]
 } else {
-  ["Install" "Quit"]
+  [
+    $"('install' | fill -a left -w 9)  — clone & install ble.sh to ~/.local"
+    $"('quit'    | fill -a left -w 9)  — exit without changes"
+  ]
 }
 
-let action = ((try { ^gum choose --header "ble.sh — pick an action:" ...$choices } catch { "" }) | str trim)
+let picked = ((try { ^gum choose --header "ble.sh — pick an action:" ...$choices } catch { "" }) | str trim)
+let action = if ($picked | is-empty) { "" } else { $picked | split row " " | first }
 
 match $action {
-  "Install" | "Reinstall" => { blesh-install }
-  "Update" => { blesh-update }
+  "install" | "reinstall" => { blesh-install }
+  "update" => { blesh-update }
   _ => {}
 }
 '''

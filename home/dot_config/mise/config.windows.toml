@@ -360,7 +360,7 @@ def ssh-setup [] {
   print ""
 
   if not (confirm "Have you added the key to your Git hosts?" --affirmative "Yes, continue" --negative "Stop here") {
-    ^gum log --level warn "Stopped before Git config/test. Re-run 'mise run ssh' and pick Setup when ready (existing key will be skipped)."
+    ^gum log --level warn "Stopped before Git config/test. Re-run 'mise run ssh' and pick setup when ready (existing key will be skipped)."
     exit 0
   }
 
@@ -453,19 +453,26 @@ def ssh-reset [] {
   ]
 }
 
-mut next = ((try { ^gum choose --header "Windows SSH — pick an action:" "Setup" "Reset" "Quit" } catch { "" }) | str trim)
+let menu = [
+  $"('setup' | fill -a left -w 6)  — generate key, start ssh-agent, copy pubkey & configure git"
+  $"('reset' | fill -a left -w 6)  — unload & delete id_ed25519"
+  $"('quit'  | fill -a left -w 6)  — exit without changes"
+]
 
-while ($next != "" and $next != "Quit") {
+let picked = ((try { ^gum choose --header "Windows SSH — pick an action:" ...$menu } catch { "" }) | str trim)
+mut next = if ($picked | is-empty) { "" } else { $picked | split row " " | first }
+
+while ($next != "" and $next != "quit") {
   match $next {
-    "Setup" => {
+    "setup" => {
       ssh-setup
       break
     }
-    "Reset" => {
+    "reset" => {
       ssh-reset
       print ""
       if (confirm "Generate a new key now?" --affirmative "Yes, run setup" --negative "No" --default-false) {
-        $next = "Setup"
+        $next = "setup"
       } else {
         break
       }

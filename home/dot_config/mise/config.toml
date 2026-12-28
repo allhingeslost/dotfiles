@@ -90,8 +90,9 @@ const AGENTS = {
 let requested = ($env.usage_agent? | default "" | str trim)
 
 let chosen = if ($requested | is-empty) {
-  let choices = ($AGENTS | columns)
-  (try { ^gum choose --header "Launch agent:" ...$choices } catch { "" }) | str trim
+  let choices = (($AGENTS | columns) | append "quit")
+  let pick = (try { ^gum choose --header "Launch agent:" ...$choices } catch { "" }) | str trim
+  if $pick == "quit" { "" } else { $pick }
 } else {
   $requested
 }
@@ -486,16 +487,16 @@ def prompt-input [
 ^gum style --bold --border rounded --border-foreground 212 --padding "0 1" "Clone + Push Mirrors"
 
 # 1. Pick VCS
-let vcs = ((try { ^gum choose --header "Select VCS:" "jj" "git" } catch { "" }) | str trim)
-if ($vcs | is-empty) {
+let vcs = ((try { ^gum choose --header "Select VCS:" "jj" "git" "quit" } catch { "" }) | str trim)
+if ($vcs | is-empty) or ($vcs == "quit") {
   ^gum log --level warn "Cancelled."
   exit 0
 }
 
 # 2. Pick primary forge
-let host_choices = [...$BUILTIN_HOSTS 'custom']
+let host_choices = [...$BUILTIN_HOSTS 'custom' 'quit']
 let primary = ((try { ^gum choose --header "Select primary host to clone from:" ...$host_choices } catch { "" }) | str trim)
-if ($primary | is-empty) {
+if ($primary | is-empty) or ($primary == "quit") {
   ^gum log --level warn "Cancelled."
   exit 0
 }
@@ -587,7 +588,7 @@ mut mirrors = []
 let add_mirrors = (confirm "Add outgoing push mirrors?" --affirmative "Yes" --negative "No, clone only" --default-false)
 
 if $add_mirrors {
-  let mirror_choices = ([...($BUILTIN_HOSTS | where { $in != $primary }) 'custom'])
+  let mirror_choices = ([...($BUILTIN_HOSTS | where { $in != $primary }) 'custom' 'quit'])
   let picked = try {
     ^gum choose --no-limit --header "Select push mirrors  (Tab/x: toggle • Enter: continue • Esc: cancel)" ...$mirror_choices
     | lines
@@ -596,7 +597,7 @@ if $add_mirrors {
   } catch {
     null
   }
-  if $picked == null {
+  if ($picked == null) or ('quit' in $picked) {
     ^gum log --level warn "Cancelled."
     exit 0
   }
@@ -1010,13 +1011,14 @@ if ($available | is-empty) {
 }
 
 let all_line = $"('all' | fill -a left -w 8)  ('' | fill -a right -w 10)  — run all ($available | length) cleaners below"
+let quit_line = $"('quit' | fill -a left -w 8)  ('' | fill -a right -w 10)  — exit without cleaning"
 let options = (
   $available | each {|c|
     let sz = if $c.measured { fmt-bytes $c.before } else { "—" }
     $"($c.name | fill -a left -w 8)  ($sz | fill -a right -w 10)  — ($c.desc)"
   }
 )
-let menu = ([$all_line] | append $options)
+let menu = ([$all_line] | append $options | append $quit_line)
 
 let picked = (
   (try { ^gum choose --no-limit --header "Select cleaners  (Tab/x: toggle • Enter: run • Esc: quit)" ...$menu } catch { "" })
@@ -1026,6 +1028,8 @@ let picked = (
 if ($picked | is-empty) { exit 0 }
 
 let chosen_names = ($picked | each { str trim | split row " " | first })
+if ("quit" in $chosen_names) { exit 0 }
+
 let selected = if ("all" in $chosen_names) {
   $available
 } else {
