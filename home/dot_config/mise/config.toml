@@ -145,6 +145,51 @@ def cz-pull [] {
   ^chezmoi update --apply=false
 }
 
+def cz-diff [] {
+  step "Diffing dotfiles"
+  ^chezmoi diff
+}
+
+def cz-apply [] {
+  step "Applying dotfiles"
+  ^chezmoi apply
+}
+
+def cz-sync [] {
+  if (try { ^gum confirm "Pull latest changes from remote?"; true } catch { false }) {
+    cz-pull
+  } else {
+    print "Skipped pull — checking local diff."
+  }
+
+  let status = (^chezmoi status | complete)
+  if $status.exit_code == 0 and ($status.stdout | str trim | is-empty) {
+    print ""
+    ^gum style --foreground 42 "✓ Already in sync — nothing to apply."
+    return
+  }
+
+  cz-diff
+
+  print ""
+  let next = ((try {
+    ^gum choose --header "Apply these changes?" ...[
+      "apply       — apply all"
+      "interactive — prompt per file"
+      "skip"
+    ]
+  } catch { "" }) | str trim)
+
+  match ($next | split row " " | first) {
+    "apply" => { cz-apply }
+    "interactive" => {
+      step "Applying dotfiles (interactive)"
+      ^chezmoi apply --interactive
+    }
+    _ => { print "Skipped apply." }
+  }
+}
+
 def cz-save [] {
   step "Saving local changes (re-add)"
   ^chezmoi re-add
@@ -156,21 +201,40 @@ def cz-push [] {
 }
 
 let src_res = (^chezmoi source-path | complete)
-let source = if $src_res.exit_code == 0 { $src_res.stdout | str trim } else { "(not initialized)" }
+let src_path = if $src_res.exit_code == 0 { $src_res.stdout | str trim } else { "" }
+
+let wt_res = (^chezmoi execute-template '{% raw %}{{ .chezmoi.workingTree }}{% endraw %}' | complete)
+let wt_path = if $wt_res.exit_code == 0 { $wt_res.stdout | str trim } else { $src_path }
+
+let cloned = (not ($wt_path | is-empty)) and ($wt_path | path join ".git" | path exists)
+let source = if not ($src_path | is-empty) { $src_path } else { "(unknown)" }
 
 ^gum style --bold --border rounded --border-foreground 212 --padding "0 1" "Chezmoi"
 print $"  source : ($source)"
+if (not ($wt_path | is-empty)) and ($wt_path != $src_path) {
+  print $"  root   : ($wt_path)"
+}
 print $"  repo   : ($REPO)"
+print $"  state  : (if $cloned { 'cloned' } else { '(not initialized)' })"
 print ""
 
-let choices = [
-  "init    — clone & init dotfiles repo"
-  "re-init — chezmoi init (no repo)"
-  "pull    — chezmoi update --apply=false"
-  "save    — chezmoi re-add"
-  "push    — chezmoi push"
-  "quit"
-]
+let choices = if $cloned {
+  [
+    "sync    — pull → diff → apply (interactive)"
+    "pull    — chezmoi update --apply=false"
+    "diff    — chezmoi diff"
+    "apply   — chezmoi apply"
+    "save    — chezmoi re-add"
+    "push    — chezmoi push"
+    "re-init — chezmoi init (no repo)"
+    "quit"
+  ]
+} else {
+  [
+    "init — clone & init dotfiles repo"
+    "quit"
+  ]
+}
 
 let picked = ((try { ^gum choose --header "chezmoi — pick an action:" ...$choices } catch { "" }) | str trim)
 if ($picked | is-empty) { exit 0 }
@@ -178,11 +242,14 @@ if ($picked | is-empty) { exit 0 }
 let action = ($picked | split row " " | first)
 
 match $action {
-  "init" => { cz-init }
-  "re-init" => { cz-reinit }
+  "sync" => { cz-sync }
   "pull" => { cz-pull }
+  "diff" => { cz-diff }
+  "apply" => { cz-apply }
   "save" => { cz-save }
   "push" => { cz-push }
+  "init" => { cz-init }
+  "re-init" => { cz-reinit }
   _ => {}
 }
 '''
@@ -238,6 +305,58 @@ def fnox-push [] {
   ^git -C $dir push
 }
 
+def fnox-sync [] {
+  let dir = (fnox-dir)
+
+  if (try { ^gum confirm "Pull latest changes from remote?"; true } catch { false }) {
+    fnox-pull
+  } else {
+    print "Skipped pull — checking local changes."
+  }
+
+  let dirty = (not ((^git -C $dir status --porcelain | complete).stdout | str trim | is-empty))
+  let ahead_res = (^git -C $dir rev-list --count '@{u}..HEAD' | complete)
+  let ahead_txt = ($ahead_res.stdout | str trim)
+  let ahead = if $ahead_res.exit_code == 0 and not ($ahead_txt | is-empty) {
+    $ahead_txt | into int
+  } else {
+    0
+  }
+
+  if (not $dirty) and ($ahead == 0) {
+    print ""
+    ^gum style --foreground 42 "✓ Already in sync — nothing to push."
+    return
+  }
+
+  if $dirty {
+    step "Local changes"
+    ^git -C $dir status --short
+    print ""
+    if (try { ^gum confirm "Show diff?"; true } catch { false }) {
+      ^git -C $dir diff
+    }
+  }
+
+  if $ahead > 0 {
+    print ""
+    ^gum style --foreground 214 $"  ($ahead) local commit(s) ahead of remote"
+  }
+
+  print ""
+  let next = ((try {
+    ^gum choose --header "Push these changes?" ...[
+      "push — stage, commit & push"
+      "skip"
+    ]
+  } catch { "" }) | str trim)
+
+  match ($next | split row " " | first) {
+    "push" => { fnox-push }
+    _ => { print "Skipped push." }
+  }
+}
+
 let dir = (fnox-dir)
 let cloned = ($dir | path join ".git" | path exists)
 
@@ -249,6 +368,7 @@ print ""
 
 let choices = if $cloned {
   [
+    "sync — pull → status/diff → push (interactive)"
     "pull — git pull --ff-only"
     "push — add, commit & push"
     "quit"
@@ -266,9 +386,10 @@ if ($picked | is-empty) { exit 0 }
 let action = ($picked | split row " " | first)
 
 match $action {
-  "init" => { fnox-init }
+  "sync" => { fnox-sync }
   "pull" => { fnox-pull }
   "push" => { fnox-push }
+  "init" => { fnox-init }
   _ => {}
 }
 '''
