@@ -150,9 +150,9 @@ def ssh-reset [] {
 }
 
 let menu = [
-  $"('setup' | fill -a left -w 6)  — configure git ssh.exe, add ~/.bashrc aliases & test github"
-  $"('reset' | fill -a left -w 6)  — unset git core.sshCommand & remove ~/.bashrc aliases"
-  $"('quit'  | fill -a left -w 6)  — exit without changes"
+  $"('setup' | fill -a left -w 5)  — configure git ssh.exe, add ~/.bashrc aliases & test github"
+  $"('reset' | fill -a left -w 5)  — unset git core.sshCommand & remove ~/.bashrc aliases"
+  "quit"
 ]
 
 let picked = ((try { ^gum choose --header "WSL2 SSH — pick an action:" ...$menu } catch { "" }) | str trim)
@@ -241,12 +241,12 @@ let choices = if $installed {
   [
     $"('update'    | fill -a left -w 9)  — update installed ble.sh via --update"
     $"('reinstall' | fill -a left -w 9)  — clone & reinstall ble.sh to ~/.local"
-    $"('quit'      | fill -a left -w 9)  — exit without changes"
+    "quit"
   ]
 } else {
   [
-    $"('install' | fill -a left -w 9)  — clone & install ble.sh to ~/.local"
-    $"('quit'    | fill -a left -w 9)  — exit without changes"
+    $"('install' | fill -a left -w 7)  — clone & install ble.sh to ~/.local"
+    "quit"
   ]
 }
 

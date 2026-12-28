@@ -90,9 +90,19 @@ const AGENTS = {
 let requested = ($env.usage_agent? | default "" | str trim)
 
 let chosen = if ($requested | is-empty) {
-  let choices = (($AGENTS | columns) | append "quit")
-  let pick = (try { ^gum choose --header "Launch agent:" ...$choices } catch { "" }) | str trim
-  if $pick == "quit" { "" } else { $pick }
+  let w = ($AGENTS | columns | each { str length } | math max)
+  let choices = (
+    ($AGENTS | columns | each {|name|
+      let cmd_str = ($AGENTS | get $name | str join " ")
+      $"($name | fill -a left -w $w)  — ($cmd_str)"
+    })
+    | append "quit"
+  )
+  let picked = ((try { ^gum choose --header "Launch agent:" ...$choices } catch { "" }) | str trim)
+  if ($picked | is-empty) { "" } else {
+    let pick = ($picked | split row " " | first)
+    if $pick == "quit" { "" } else { $pick }
+  }
 } else {
   $requested
 }
@@ -187,7 +197,7 @@ def cz-sync-pull [] {
     ^gum choose --header "Apply these changes?" ...[
       $"('apply'       | fill -a left -w 11)  — apply all"
       $"('interactive' | fill -a left -w 11)  — prompt per file"
-      $"('skip'        | fill -a left -w 11)  — exit without applying"
+      "skip"
     ]
   } catch { "" }) | str trim)
   if ($next | is-empty) {
@@ -216,7 +226,7 @@ def cz-sync-push [] {
       ^gum choose --header "Re-add local changes to source?" ...[
         $"('re-add'      | fill -a left -w 11)  — re-add all modified files"
         $"('interactive' | fill -a left -w 11)  — prompt per file"
-        $"('skip'        | fill -a left -w 11)  — skip re-add & check git status"
+        "skip"
       ]
     } catch { "" }) | str trim)
     if ($save_mode | is-empty) { return }
@@ -269,7 +279,7 @@ def cz-sync [] {
   let mode_choices = [
     $"('pull' | fill -a left -w 4)  — pull → diff → apply \(interactive\)"
     $"('push' | fill -a left -w 4)  — re-add → diff → push \(interactive\)"
-    $"('quit' | fill -a left -w 4)  — exit without changes"
+    "quit"
   ]
   let picked = ((try { ^gum choose --header "sync — choose flow:" ...$mode_choices } catch { "" }) | str trim)
   if ($picked | is-empty) { return }
@@ -308,12 +318,12 @@ let choices = if $cloned {
     $"('save'    | fill -a left -w 7)  — chezmoi re-add"
     $"('push'    | fill -a left -w 7)  — chezmoi push"
     $"('re-init' | fill -a left -w 7)  — chezmoi init \(no repo\)"
-    $"('quit'    | fill -a left -w 7)  — exit without changes"
+    "quit"
   ]
 } else {
   [
     $"('init' | fill -a left -w 4)  — clone & init dotfiles repo"
-    $"('quit' | fill -a left -w 4)  — exit without changes"
+    "quit"
   ]
 }
 
@@ -421,16 +431,20 @@ def fnox-sync [] {
 
   if $ahead > 0 {
     print ""
-    ^gum style --foreground 214 $"  ($ahead) local commit(s) ahead of remote"
+    ^gum style --foreground 214 $"  ($ahead) local commit\(s\) ahead of remote"
   }
 
   print ""
   let next = ((try {
     ^gum choose --header "Push these changes?" ...[
-      "push — stage, commit & push"
+      $"('push' | fill -a left -w 4)  — stage, commit & push"
       "skip"
     ]
   } catch { "" }) | str trim)
+  if ($next | is-empty) {
+    print "Skipped push."
+    return
+  }
 
   match ($next | split row " " | first) {
     "push" => { fnox-push }
@@ -449,14 +463,14 @@ print ""
 
 let choices = if $cloned {
   [
-    "sync — pull → status/diff → push (interactive)"
-    "pull — git pull --ff-only"
-    "push — add, commit & push"
+    $"('sync' | fill -a left -w 4)  — pull → status/diff → push \(interactive\)"
+    $"('pull' | fill -a left -w 4)  — git pull --ff-only"
+    $"('push' | fill -a left -w 4)  — add, commit & push"
     "quit"
   ]
 } else {
   [
-    "init — clone secrets repo"
+    $"('init' | fill -a left -w 4)  — clone secrets repo"
     "quit"
   ]
 }
@@ -745,7 +759,7 @@ if $add_mirrors {
     let default_name = (guess-remote-name $c_url)
     mut c_remote = $default_name
     if $vcs == 'jj' {
-      let rn_raw = (prompt-input $"Remote name for custom mirror (Enter keeps '($default_name)')" --value $default_name --placeholder "e.g. forgejo")
+      let rn_raw = (prompt-input $"Remote name for custom mirror \(Enter keeps '($default_name)'\)" --value $default_name --placeholder "e.g. forgejo")
       if $rn_raw == null {
         ^gum log --level warn "Skipped custom mirror."
         break
@@ -1091,14 +1105,13 @@ if ($available | is-empty) {
 }
 
 let all_line = $"('all' | fill -a left -w 8)  ('' | fill -a right -w 10)  — run all ($available | length) cleaners below"
-let quit_line = $"('quit' | fill -a left -w 8)  ('' | fill -a right -w 10)  — exit without cleaning"
 let options = (
   $available | each {|c|
     let sz = if $c.measured { fmt-bytes $c.before } else { "—" }
     $"($c.name | fill -a left -w 8)  ($sz | fill -a right -w 10)  — ($c.desc)"
   }
 )
-let menu = ([$all_line] | append $options | append $quit_line)
+let menu = ([$all_line] | append $options | append "quit")
 
 let picked = (
   (try { ^gum choose --no-limit --header "Select cleaners  (Tab/x: toggle • Enter: run • Esc: quit)" ...$menu } catch { "" })
@@ -1156,6 +1169,6 @@ for c in $selected {
 
 if $ran_measured {
   print ""
-  ^gum style --bold --border rounded --border-foreground 212 --padding "0 1" $"Total reclaimed (dust-measured): (fmt-bytes $total_reclaimed)"
+  ^gum style --bold --border rounded --border-foreground 212 --padding "0 1" $"Total reclaimed \(dust-measured\): (fmt-bytes $total_reclaimed)"
 }
 '''

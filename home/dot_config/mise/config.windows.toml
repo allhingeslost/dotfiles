@@ -232,9 +232,9 @@ print $"  WSearch : ($wsearch_state)"
 print ""
 
 let choices = [
-  "edge    — uninstall Microsoft Edge (winget)"
-  "search  — stop & disable WSearch indexing"
-  "winutil — launch Chris Titus WinUtil (admin)"
+  $"('edge'    | fill -a left -w 7)  — uninstall Microsoft Edge \(winget\)"
+  $"('search'  | fill -a left -w 7)  — stop & disable WSearch indexing"
+  $"('winutil' | fill -a left -w 7)  — launch Chris Titus WinUtil \(admin\)"
   "quit"
 ]
 
@@ -454,9 +454,9 @@ def ssh-reset [] {
 }
 
 let menu = [
-  $"('setup' | fill -a left -w 6)  — generate key, start ssh-agent, copy pubkey & configure git"
-  $"('reset' | fill -a left -w 6)  — unload & delete id_ed25519"
-  $"('quit'  | fill -a left -w 6)  — exit without changes"
+  $"('setup' | fill -a left -w 5)  — generate key, start ssh-agent, copy pubkey & configure git"
+  $"('reset' | fill -a left -w 5)  — unload & delete id_ed25519"
+  "quit"
 ]
 
 let picked = ((try { ^gum choose --header "Windows SSH — pick an action:" ...$menu } catch { "" }) | str trim)
@@ -657,13 +657,13 @@ print ""
 
 let choices = if $installed {
   [
-    "update  — download latest Naut.exe"
-    "install — reinstall Naut.exe & shortcut"
+    $"('update'    | fill -a left -w 9)  — download latest Naut.exe"
+    $"('reinstall' | fill -a left -w 9)  — reinstall Naut.exe & shortcut"
     "quit"
   ]
 } else {
   [
-    "install — download Naut.exe & create shortcut"
+    $"('install' | fill -a left -w 7)  — download Naut.exe & create shortcut"
     "quit"
   ]
 }
@@ -674,7 +674,7 @@ if ($picked | is-empty) { exit 0 }
 let action = ($picked | split row " " | first)
 
 match $action {
-  "install" | "update" => { naut-sync $action }
+  "install" | "reinstall" | "update" => { naut-sync $action }
   _ => {}
 }
 '''
@@ -699,19 +699,19 @@ let requested = ($env.usage_action? | default "" | str trim)
 
 let action = if ($requested | is-empty) {
   let choices = [
-    "upgrade — upgrade Microsoft.AppInstaller"
+    $"('upgrade' | fill -a left -w 7)  — upgrade Microsoft.AppInstaller"
     "quit"
   ]
   let picked = ((try { ^gum choose --header "winget — pick an action:" ...$choices } catch { "" }) | str trim)
   if ($picked | is-empty) { exit 0 }
-  $picked | split row " " | first
+  let pick = ($picked | split row " " | first)
+  if $pick == "quit" { exit 0 } else { $pick }
 } else {
   $requested
 }
 
 match $action {
   "upgrade" => { winget-upgrade }
-  "quit" => {}
   _ => {
     ^gum log --level error $"Unknown action '($action)'. Available: upgrade"
     exit 1
