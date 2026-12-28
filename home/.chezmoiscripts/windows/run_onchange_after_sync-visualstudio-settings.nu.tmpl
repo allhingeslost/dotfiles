@@ -1,0 +1,28 @@
+{{- $vsPath := joinPath .chezmoi.workingTree "configs/visualstudio/settings.json" -}}
+#!/usr/bin/env nu
+# vs-settings hash: {{ include $vsPath | sha256sum }}
+
+let src_file = {{ $vsPath | quote }}
+let local_app_data = ($env.LOCALAPPDATA? | default "")
+
+if ($local_app_data | is-empty) {
+    exit 0
+}
+
+let vs_root = ($local_app_data | path join "Microsoft" "VisualStudio")
+
+if (not ($src_file | path exists)) or (not ($vs_root | path exists)) {
+    exit 0
+}
+
+let instances = (
+    ls $vs_root
+    | where type == "dir"
+    | where { ($in.name | path basename) =~ '^(?i)(17|18)\.0_[0-9a-f]{8}$' }
+)
+
+for dir in $instances {
+    let dest = ($dir.name | path join "settings.json")
+    cp --force $src_file $dest
+    print $"Synced Visual Studio settings -> ($dest)"
+}

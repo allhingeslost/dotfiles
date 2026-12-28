@@ -2,14 +2,11 @@
 autoCommit = true
 autoPush = false
 
-{{- if and (eq .chezmoi.os "windows") (lookPath "pwsh") }}
+{{- if and (eq .chezmoi.os "windows") (lookPath "nu") }}
 [hooks.re-add.pre]
-command = "pwsh"
+command = "nu"
 args = [
-    "-NoLogo",
-    "-NoProfile",
-    "-ExecutionPolicy", "Bypass",
-    "-Command",
-    {{ printf "& '%s'; & '%s'" (joinPath .chezmoi.workingTree "hooks/vscode/export-extension.ps1" | replace "'" "''") (joinPath .chezmoi.workingTree "hooks/visualstudio/export-settings.ps1" | replace "'" "''") | quote }}
+    "--no-config-file",
+    {{ joinPath .chezmoi.workingTree "hooks/windows/re-add-pre.nu" | quote }}
 ]
 {{- end }}

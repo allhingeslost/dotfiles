@@ -1,0 +1,64 @@
+{{- $extPath := joinPath .chezmoi.workingTree "configs/vscode/extensions.txt" -}}
+#!/usr/bin/env nu
+# vscode-extensions hash: {{ include $extPath | sha256sum }}
+
+let ext_file = {{ $extPath | quote }}
+
+if (which code | is-empty) {
+    print -e "WARNING: VS Code CLI ('code') not found on PATH; skipping extension sync."
+    exit 0
+}
+
+if not ($ext_file | path exists) {
+    exit 0
+}
+
+let list_res = (^code --list-extensions | complete)
+if $list_res.exit_code != 0 {
+    print -e $"WARNING: Failed to list VS Code extensions: ($list_res.stderr | str trim)"
+    exit 0
+}
+
+let installed = (
+    $list_res.stdout
+    | lines
+    | each { str trim | str downcase }
+    | where { $in != "" }
+    | uniq
+)
+
+let desired = (
+    open --raw $ext_file
+    | lines
+    | each { str trim }
+    | where { ($in != "") and (not ($in | str starts-with '#')) }
+    | each { str downcase }
+    | uniq
+)
+
+# Guard: never wipe everything if the file is empty
+if ($desired | is-empty) {
+    exit 0
+}
+
+for ext in $desired {
+    if $ext not-in $installed {
+        print $"Installing VS Code extension: ($ext)"
+        try {
+            ^code --install-extension $ext
+        } catch {
+            print -e $"WARNING: Failed to install VS Code extension: ($ext)"
+        }
+    }
+}
+
+for ext in $installed {
+    if $ext not-in $desired {
+        print $"Uninstalling VS Code extension: ($ext)"
+        try {
+            ^code --uninstall-extension $ext
+        } catch {
+            print -e $"WARNING: Failed to uninstall VS Code extension: ($ext)"
+        }
+    }
+}
