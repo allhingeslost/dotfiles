@@ -156,53 +156,7 @@ if (-not (Get-Command scoop -ErrorAction SilentlyContinue) -and -not (Test-Path 
 "scoop:extras/zed" = "latest"
 
 
-[tasks.winutil]
-hide = true
-run = '''
-if ((^net session | complete).exit_code == 0) {
-  ^powershell -NoProfile -Command "irm 'https://christitus.com/win' | iex"
-} else {
-  let ps = r#'$c = "irm 'https://christitus.com/win' | iex"; Start-Process powershell -Verb RunAs -ArgumentList '-NoProfile', '-Command', ([char]34 + $c + [char]34)'#
-  ^powershell -NoProfile -Command $ps
-}
-'''
-
-[tasks."edge:uninstall"]
-hide = true
-run = '''
-if ((^winget list --id Microsoft.Edge --exact --source winget --accept-source-agreements | complete).exit_code != 0) {
-  print "Microsoft Edge is already uninstalled."
-  exit 0
-}
-^winget uninstall --id Microsoft.Edge --exact --source winget --accept-source-agreements
-'''
-
-[tasks."search:disable"]
-hide = true
-run = '''
-let qc = (^sc.exe qc WSearch | complete)
-if $qc.exit_code != 0 {
-  print "WSearch service not found."
-  exit 0
-}
-let is_disabled = ($qc.stdout | str contains "DISABLED")
-let is_stopped  = ((^sc.exe query WSearch | complete).stdout | str contains "STOPPED")
-if $is_disabled and $is_stopped {
-  print "Windows Search indexing (WSearch) is already stopped and disabled."
-  exit 0
-}
-
-let cmd = "sc stop WSearch & sc config WSearch start= disabled"
-if ((^net session | complete).exit_code == 0) {
-  ^cmd.exe /c $cmd
-} else {
-  let ps_uac = '$p = Start-Process cmd.exe -Verb RunAs -Wait -PassThru -ArgumentList "/c", "' + $cmd + '"; exit $p.ExitCode'
-  ^powershell -NoProfile -Command $ps_uac
-}
-print "Windows Search indexing (WSearch) stopped and disabled."
-'''
-
-[tasks."ssh:setup"]
+[tasks.debloat]
 interactive = true
 run = '''
 def step [label: string] {
@@ -210,213 +164,345 @@ def step [label: string] {
   ^gum style --bold --foreground 212 $"→ ($label)"
 }
 
-let ssh_dir    = ($nu.home-dir | path join ".ssh")
-let key_path   = ($ssh_dir | path join "id_ed25519")
-let pub_path   = $"($key_path).pub"
-let win_ssh    = 'C:\Windows\System32\OpenSSH'
-let ssh_exe    = ($win_ssh | path join "ssh.exe")
-let ssh_add    = ($win_ssh | path join "ssh-add.exe")
-let ssh_keygen = ($win_ssh | path join "ssh-keygen.exe")
-
-^gum style --bold --border rounded --border-foreground 212 --padding "0 1" "SSH Key Setup (id_ed25519)"
-
-# 1. Generate key
-step "1/5 Generate SSH key"
-if ($key_path | path exists) {
-  ^gum log --level info $"Key already exists at ($key_path) — skipping."
-} else {
-  let raw_label = try {
-    ^gum input --header "Label / comment for SSH key" --placeholder "e.g. windows-laptop-2026 or noreply email (Esc to cancel)"
-  } catch {
-    null
+def debloat-edge [] {
+  step "Uninstall Microsoft Edge"
+  if ((^winget list --id Microsoft.Edge --exact --source winget --accept-source-agreements | complete).exit_code != 0) {
+    ^gum log --level info "Microsoft Edge is already uninstalled."
+    return
   }
-  if $raw_label == null {
+  ^winget uninstall --id Microsoft.Edge --exact --source winget --accept-source-agreements
+}
+
+def debloat-search [] {
+  step "Disable Windows Search indexing (WSearch)"
+  let qc = (^sc.exe qc WSearch | complete)
+  if $qc.exit_code != 0 {
+    ^gum log --level warn "WSearch service not found."
+    return
+  }
+
+  let is_disabled = ($qc.stdout | str contains "DISABLED")
+  let is_stopped  = ((^sc.exe query WSearch | complete).stdout | str contains "STOPPED")
+  if $is_disabled and $is_stopped {
+    ^gum log --level info "Windows Search indexing (WSearch) is already stopped and disabled."
+    return
+  }
+
+  let cmd = "sc stop WSearch & sc config WSearch start= disabled"
+  if ((^net session | complete).exit_code == 0) {
+    ^cmd.exe /c $cmd
+  } else {
+    ^gum log --level info "Requesting admin rights to stop & disable WSearch..."
+    let ps_uac = '$p = Start-Process cmd.exe -Verb RunAs -Wait -PassThru -ArgumentList "/c", "' + $cmd + '"; exit $p.ExitCode'
+    ^powershell -NoProfile -Command $ps_uac
+  }
+  ^gum log --level info "Windows Search indexing (WSearch) stopped and disabled."
+}
+
+def debloat-winutil [] {
+  step "Launching Chris Titus WinUtil (admin)"
+  if ((^net session | complete).exit_code == 0) {
+    ^powershell -NoProfile -Command "irm 'https://christitus.com/win' | iex"
+  } else {
+    ^gum log --level info "Requesting admin rights to launch WinUtil..."
+    let ps = r#'$c = "irm 'https://christitus.com/win' | iex"; Start-Process powershell -Verb RunAs -ArgumentList '-NoProfile', '-Command', ([char]34 + $c + [char]34)'#
+    ^powershell -NoProfile -Command $ps
+  }
+}
+
+let qc = (^sc.exe qc WSearch | complete)
+let wsearch_state = if $qc.exit_code != 0 {
+  "(not found)"
+} else {
+  let dis = ($qc.stdout | str contains "DISABLED")
+  let stp = ((^sc.exe query WSearch | complete).stdout | str contains "STOPPED")
+  if $dis and $stp {
+    "stopped & disabled"
+  } else if $dis {
+    "disabled (still running)"
+  } else if $stp {
+    "stopped (enabled)"
+  } else {
+    "running / enabled"
+  }
+}
+
+^gum style --bold --border rounded --border-foreground 212 --padding "0 1" "Windows Debloat"
+print $"  WSearch : ($wsearch_state)"
+print ""
+
+let choices = [
+  "edge    — uninstall Microsoft Edge (winget)"
+  "search  — stop & disable WSearch indexing"
+  "winutil — launch Chris Titus WinUtil (admin)"
+  "quit"
+]
+
+let picked = ((try { ^gum choose --header "Windows Debloat — pick an action:" ...$choices } catch { "" }) | str trim)
+if ($picked | is-empty) { exit 0 }
+
+let action = ($picked | split row " " | first)
+
+match $action {
+  "edge" => { debloat-edge }
+  "search" => { debloat-search }
+  "winutil" => { debloat-winutil }
+  _ => {}
+}
+'''
+
+[tasks.ssh]
+interactive = true
+run = '''
+const WIN_SSH = 'C:\Windows\System32\OpenSSH'
+
+def step [label: string] {
+  print ""
+  ^gum style --bold --foreground 212 $"→ ($label)"
+}
+
+def ssh-paths [] {
+  let ssh_dir = ($nu.home-dir | path join ".ssh")
+  let key = ($ssh_dir | path join "id_ed25519")
+  {
+    dir: $ssh_dir
+    key: $key
+    pub: $"($key).pub"
+    ssh: ($WIN_SSH | path join "ssh.exe")
+    add: ($WIN_SSH | path join "ssh-add.exe")
+    keygen: ($WIN_SSH | path join "ssh-keygen.exe")
+  }
+}
+
+def confirm [
+  prompt: string
+  --affirmative: string = "Yes"
+  --negative: string = "No"
+  --default-false
+]: nothing -> bool {
+  try {
+    if $default_false {
+      ^gum confirm --default=false --affirmative $affirmative --negative $negative $prompt
+    } else {
+      ^gum confirm --affirmative $affirmative --negative $negative $prompt
+    }
+    true
+  } catch {
+    false
+  }
+}
+
+def ssh-setup [] {
+  let p = (ssh-paths)
+  ^gum style --bold --border rounded --border-foreground 212 --padding "0 1" "SSH Key Setup (id_ed25519)"
+
+  # 1. Generate key
+  step "1/5 Generate SSH key"
+  if ($p.key | path exists) {
+    ^gum log --level info $"Key already exists at ($p.key) — skipping."
+  } else {
+    let raw_label = try {
+      ^gum input --header "Label / comment for SSH key" --placeholder "e.g. windows-laptop-2026 or noreply email (Esc to cancel)"
+    } catch {
+      null
+    }
+    if $raw_label == null {
+      ^gum log --level warn "Cancelled."
+      exit 0
+    }
+    let label = ($raw_label | str trim)
+    if ($label | is-empty) {
+      ^gum log --level error "Label cannot be empty."
+      exit 1
+    }
+
+    mkdir $p.dir
+    ^$p.keygen -t ed25519 -C $label -f $p.key
+  }
+
+  # 2. Ensure ssh-agent is running & load key
+  step "2/5 Start ssh-agent & load key"
+  let is_running = ((^sc.exe query ssh-agent | complete).stdout | str contains "RUNNING")
+  let is_auto    = ((^sc.exe qc ssh-agent    | complete).stdout | str contains "AUTO_START")
+
+  mut cmds = []
+  if not $is_auto    { $cmds = ($cmds | append "sc config ssh-agent start= auto") }
+  if not $is_running { $cmds = ($cmds | append "sc start ssh-agent") }
+
+  if not ($cmds | is-empty) {
+    let joined = ($cmds | str join " && ")
+    if ((^net session | complete).exit_code == 0) {
+      ^cmd.exe /c $joined
+    } else {
+      ^gum log --level info "Requesting admin rights to enable/start ssh-agent..."
+      let ps_cmd = '$p = Start-Process cmd.exe -Verb RunAs -Wait -PassThru -ArgumentList "/c", "' + $joined + '"; exit $p.ExitCode'
+      ^powershell -NoProfile -Command $ps_cmd
+    }
+  }
+  ^$p.add $p.key
+  ^gum log --level info $"Loaded ($p.key) into ssh-agent."
+
+  # 3. Copy public key & wait for upload
+  step "3/5 Copy public key"
+  if not ($p.pub | path exists) {
+    ^gum log --level error $"Public key not found at ($p.pub)."
+    exit 1
+  }
+  open --raw $p.pub | str trim | ^clip.exe
+  ^gum log --level info "Public key copied to clipboard."
+
+  ^gum style --border rounded --border-foreground 214 --padding "0 1" ...[
+    "Add the copied public key to your Git hosts:"
+    "  GitHub   : https://github.com/settings/ssh/new"
+    "  Tangled  : https://tangled.org/settings/keys/new"
+    "  Codeberg : https://codeberg.org/user/settings/keys"
+  ]
+  print ""
+
+  if not (confirm "Have you added the key to your Git hosts?" --affirmative "Yes, continue" --negative "Stop here") {
+    ^gum log --level warn "Stopped before Git config/test. Re-run 'mise run ssh' and pick Setup when ready (existing key will be skipped)."
+    exit 0
+  }
+
+  # 4. Configure Git to use Windows OpenSSH
+  step "4/5 Configure Git core.sshCommand"
+  let git_ssh = ($p.ssh | str replace --all '\' '/')
+  ^git config --global core.sshCommand $git_ssh
+  ^gum log --level info $"Set core.sshCommand = ($git_ssh)"
+
+  # 5. Test GitHub SSH connection
+  step "5/5 Test GitHub SSH"
+  let res = (^$p.ssh -o StrictHostKeyChecking=accept-new -T git@github.com | complete)
+  let output = $"($res.stdout)\n($res.stderr)" | str trim
+  if ($res.exit_code in [0 1]) and ($output | str contains "successfully authenticated") {
+    ^gum log --level info "GitHub SSH authentication succeeded."
+  } else {
+    if not ($output | is-empty) {
+      print $output
+    }
+    let fail_code = if $res.exit_code == 0 { 1 } else { $res.exit_code }
+    ^gum log --level error $"GitHub SSH test failed \(exit code ($fail_code)\)."
+    exit $fail_code
+  }
+}
+
+def ssh-reset [] {
+  let p = (ssh-paths)
+  ^gum style --bold --border rounded --border-foreground 212 --padding "0 1" "SSH Key Reset (id_ed25519)"
+
+  let priv_status = if ($p.key | path exists) { $p.key } else { "(not found)" }
+  let pub_status  = if ($p.pub | path exists) { $p.pub } else { "(not found)" }
+  let git_ssh     = (^git config --global --get core.sshCommand | complete)
+  let git_status  = if $git_ssh.exit_code == 0 { $git_ssh.stdout | str trim } else { "(not set)" }
+
+  let agent_check   = (^$p.add -l | complete)
+  let agent_running = ($agent_check.exit_code != 2)
+
+  print ""
+  ^gum style --bold "Current SSH state:"
+  print $"  Private key : ($priv_status)"
+  print $"  Public key  : ($pub_status)"
+  print $"  git sshCmd  : ($git_status)"
+  if $agent_running {
+    print "  Loaded keys :"
+    if ($agent_check.stdout | str trim | is-empty) {
+      print "    (none)"
+    } else {
+      $agent_check.stdout | lines | each { print $"    ($in)" } | ignore
+    }
+  } else {
+    print "  ssh-agent   : (not running)"
+  }
+
+  print ""
+  let confirm_text = ((try {
+    ^gum input --header "Delete id_ed25519 and unload it from ssh-agent?" --placeholder "Type RESET to confirm (Esc to cancel)"
+  } catch {
+    ""
+  }) | str trim)
+  if $confirm_text != "RESET" {
     ^gum log --level warn "Cancelled."
     exit 0
   }
-  let label = ($raw_label | str trim)
-  if ($label | is-empty) {
-    ^gum log --level error "Label cannot be empty."
-    exit 1
-  }
 
-  mkdir $ssh_dir
-  ^$ssh_keygen -t ed25519 -C $label -f $key_path
-}
-
-# 2. Ensure ssh-agent is running & load key
-step "2/5 Start ssh-agent & load key"
-let is_running = ((^sc.exe query ssh-agent | complete).stdout | str contains "RUNNING")
-let is_auto    = ((^sc.exe qc ssh-agent    | complete).stdout | str contains "AUTO_START")
-
-mut cmds = []
-if not $is_auto    { $cmds = ($cmds | append "sc config ssh-agent start= auto") }
-if not $is_running { $cmds = ($cmds | append "sc start ssh-agent") }
-
-if not ($cmds | is-empty) {
-  let joined = ($cmds | str join " && ")
-  if ((^net session | complete).exit_code == 0) {
-    ^cmd.exe /c $joined
+  # Remove from ssh-agent BEFORE deleting the files so -d can read the key
+  let agent_target = if ($p.key | path exists) {
+    $p.key
+  } else if ($p.pub | path exists) {
+    $p.pub
   } else {
-    ^gum log --level info "Requesting admin rights to enable/start ssh-agent..."
-    let ps_cmd = '$p = Start-Process cmd.exe -Verb RunAs -Wait -PassThru -ArgumentList "/c", "' + $joined + '"; exit $p.ExitCode'
-    ^powershell -NoProfile -Command $ps_cmd
+    null
   }
-}
-^$ssh_add $key_path
-^gum log --level info $"Loaded ($key_path) into ssh-agent."
-
-# 3. Copy public key & wait for upload
-step "3/5 Copy public key"
-if not ($pub_path | path exists) {
-  ^gum log --level error $"Public key not found at ($pub_path)."
-  exit 1
-}
-open --raw $pub_path | str trim | ^clip.exe
-^gum log --level info "Public key copied to clipboard."
-
-^gum style --border rounded --border-foreground 214 --padding "0 1" ...[
-  "Add the copied public key to your Git hosts:"
-  "  GitHub   : https://github.com/settings/ssh/new"
-  "  Tangled  : https://tangled.org/settings/keys/new"
-  "  Codeberg : https://codeberg.org/user/settings/keys"
-]
-print ""
-
-let uploaded = try {
-  ^gum confirm --affirmative "Yes, continue" --negative "Stop here" "Have you added the key to your Git hosts?"
-  true
-} catch {
-  false
-}
-if not $uploaded {
-  ^gum log --level warn "Stopped before Git config/test. Re-run 'mise run ssh:setup' when ready (existing key will be skipped)."
-  exit 0
-}
-
-# 4. Configure Git to use Windows OpenSSH
-step "4/5 Configure Git core.sshCommand"
-let git_ssh = ($ssh_exe | str replace --all '\' '/')
-^git config --global core.sshCommand $git_ssh
-^gum log --level info $"Set core.sshCommand = ($git_ssh)"
-
-# 5. Test GitHub SSH connection
-step "5/5 Test GitHub SSH"
-let res = (^$ssh_exe -o StrictHostKeyChecking=accept-new -T git@github.com | complete)
-let output = $"($res.stdout)\n($res.stderr)" | str trim
-if ($res.exit_code in [0 1]) and ($output | str contains "successfully authenticated") {
-  ^gum log --level info "GitHub SSH authentication succeeded."
-} else {
-  if not ($output | is-empty) {
-    print $output
+  if $agent_running and ($agent_target != null) {
+    try { ^$p.add -d $agent_target }
   }
-  let fail_code = if $res.exit_code == 0 { 1 } else { $res.exit_code }
-  ^gum log --level error $"GitHub SSH test failed \(exit code ($fail_code)\)."
-  exit $fail_code
+
+  for f in [$p.key $p.pub] {
+    if ($f | path exists) {
+      rm $f
+      ^gum log --level info $"Deleted ($f)"
+    }
+  }
+
+  print ""
+  ^gum style --border rounded --border-foreground 214 --padding "0 1" ...[
+    "Remember to delete the old public key from:"
+    "  GitHub   : https://github.com/settings/keys"
+    "  Tangled  : https://tangled.org/settings/keys"
+    "  Codeberg : https://codeberg.org/user/settings/keys"
+  ]
+}
+
+mut next = ((try { ^gum choose --header "Windows SSH — pick an action:" "Setup" "Reset" "Quit" } catch { "" }) | str trim)
+
+while ($next != "" and $next != "Quit") {
+  match $next {
+    "Setup" => {
+      ssh-setup
+      break
+    }
+    "Reset" => {
+      ssh-reset
+      print ""
+      if (confirm "Generate a new key now?" --affirmative "Yes, run setup" --negative "No" --default-false) {
+        $next = "Setup"
+      } else {
+        break
+      }
+    }
+    _ => {
+      break
+    }
+  }
 }
 '''
 
-[tasks."ssh:reset"]
+[tasks.naut]
 interactive = true
 run = '''
-let key_path = ($nu.home-dir | path join ".ssh" "id_ed25519")
-let pub_path = $"($key_path).pub"
-let ssh_add  = 'C:\Windows\System32\OpenSSH\ssh-add.exe'
+const PAGE_URL = 'https://antovsky.itch.io/naut'
 
-^gum style --bold --border rounded --border-foreground 212 --padding "0 1" "SSH Key Reset (id_ed25519)"
-
-let priv_status = if ($key_path | path exists) { $key_path } else { "(not found)" }
-let pub_status  = if ($pub_path | path exists) { $pub_path } else { "(not found)" }
-let git_ssh     = (^git config --global --get core.sshCommand | complete)
-let git_status  = if $git_ssh.exit_code == 0 { $git_ssh.stdout | str trim } else { "(not set)" }
-
-let agent_check   = (^$ssh_add -l | complete)
-let agent_running = ($agent_check.exit_code != 2)
-
-print ""
-^gum style --bold "Current SSH state:"
-print $"  Private key : ($priv_status)"
-print $"  Public key  : ($pub_status)"
-print $"  git sshCmd  : ($git_status)"
-if $agent_running {
-  print "  Loaded keys :"
-  if ($agent_check.stdout | str trim | is-empty) {
-    print "    (none)"
-  } else {
-    $agent_check.stdout | lines | each { print $"    ($in)" } | ignore
-  }
-} else {
-  print "  ssh-agent   : (not running)"
+def step [label: string] {
+  print ""
+  ^gum style --bold --foreground 212 $"→ ($label)"
 }
 
-print ""
-let confirm = try {
-  ^gum input --header "Delete id_ed25519 and unload it from ssh-agent?" --placeholder "Type RESET to confirm (Esc to cancel)" | str trim
-} catch {
-  ""
-}
-if $confirm != "RESET" {
-  ^gum log --level warn "Cancelled."
-  exit 0
-}
-
-# Remove from ssh-agent BEFORE deleting the files so -d can read the key
-let agent_target = if ($key_path | path exists) {
-  $key_path
-} else if ($pub_path | path exists) {
-  $pub_path
-} else {
-  null
-}
-if $agent_running and ($agent_target != null) {
-  try { ^$ssh_add -d $agent_target }
-}
-
-for f in [$key_path $pub_path] {
-  if ($f | path exists) {
-    rm $f
-    ^gum log --level info $"Deleted ($f)"
+def naut-paths [] {
+  let install_dir = ($env.LOCALAPPDATA | path join "Naut")
+  {
+    install_dir: $install_dir
+    target_exe: ($install_dir | path join "Naut.exe")
+    shortcut_path: ($env.APPDATA | path join "Microsoft" "Windows" "Start Menu" "Programs" "Naut.lnk")
+    tmp_exe: ($env.TEMP | path join "Naut.exe")
   }
 }
-
-print ""
-^gum style --border rounded --border-foreground 214 --padding "0 1" ...[
-  "Remember to delete the old public key from:"
-  "  GitHub   : https://github.com/settings/keys"
-  "  Tangled  : https://tangled.org/settings/keys"
-  "  Codeberg : https://codeberg.org/user/settings/keys"
-]
-print ""
-
-let rerun = try {
-  ^gum confirm --default=false --affirmative "Yes, run ssh:setup" --negative "No" "Generate a new key now?"
-  true
-} catch {
-  false
-}
-if $rerun {
-  ^mise run ssh:setup
-}
-'''
-
-[tasks."naut:install"]
-hide = true
-alias = "naut:update"
-
-[tasks."naut:update"]
-run = '''
-let page_url      = 'https://antovsky.itch.io/naut'
-let install_dir   = ($env.LOCALAPPDATA | path join "Naut")
-let target_exe    = ($install_dir | path join "Naut.exe")
-let shortcut_path = ($env.APPDATA | path join "Microsoft" "Windows" "Start Menu" "Programs" "Naut.lnk")
-let tmp_exe       = ($env.TEMP | path join "Naut.exe")
 
 def get-csrf [html: string] {
   let m1 = ($html | parse -r r#'<meta[^>]+name=["']csrf_token["'][^>]+value=["'](?<tok>[^"']+)["']'#)
   let m2 = ($html | parse -r r#'<meta[^>]+value=["'](?<tok>[^"']+)["'][^>]+name=["']csrf_token["']'#)
   let tok = ([$m1 $m2] | flatten | get -o 0.tok)
   if $tok == null {
-    error make { msg: $"Could not find csrf_token. Download manually from ($page_url)" }
+    error make { msg: $"Could not find csrf_token. Download manually from ($PAGE_URL)" }
   }
   $tok
 }
@@ -439,80 +525,92 @@ def cookie-hdr [cookies: record] {
   $cookies | transpose k v | each { $"($in.k)=($in.v)" } | str join '; '
 }
 
-if not (ps | where name =~ '(?i)^naut(\.exe)?$' | is-empty) {
-  error make { msg: "Naut is currently running. Close it first so Naut.exe can be replaced." }
-}
+def naut-sync [mode: string] {
+  let p = (naut-paths)
 
-try {
-  print "1. Fetching game page..."
-  let game_resp = (http get -f $page_url)
-  mut cookies   = (merge-cookies {} $game_resp.headers.response)
-  let csrf1     = (get-csrf $game_resp.body)
-
-  print "2. Requesting download page..."
-  let dl_url_resp = (
-    http post -f -t application/x-www-form-urlencoded
-      --headers { Cookie: (cookie-hdr $cookies) }
-      $"($page_url)/download_url"
-      { csrf_token: $csrf1 }
-  )
-  $cookies = (merge-cookies $cookies $dl_url_resp.headers.response)
-  let dl_page_url = ($dl_url_resp.body.url? | default '')
-  if ($dl_page_url | is-empty) {
-    error make { msg: $"No download page URL returned. Download manually from ($page_url)" }
+  if not (ps | where name =~ '(?i)^naut(\.exe)?$' | is-empty) {
+    ^gum log --level error "Naut is currently running. Close it first so Naut.exe can be replaced."
+    exit 1
   }
 
-  print "3. Finding Naut.exe upload..."
-  let dl_resp = (http get -f --headers { Cookie: (cookie-hdr $cookies) } $dl_page_url)
-  $cookies    = (merge-cookies $cookies $dl_resp.headers.response)
-  let csrf2   = (get-csrf $dl_resp.body)
+  try {
+    step "1/4 Fetching game page"
+    let game_resp = (http get -f $PAGE_URL)
+    mut cookies   = (merge-cookies {} $game_resp.headers.response)
+    let csrf1     = (get-csrf $game_resp.body)
 
-  let exe = (
-    $dl_resp.body
-    | split row -r '(?=<div[^>]*class="[^"]*\bupload\b)'
-    | each {|chunk|
-        let id = ($chunk | parse -r 'data-upload_id="(?<id>\d+)"' | get -o 0.id)
-        if $id == null { null } else {
-          let name = (
-            $chunk | parse -r 'class="name"[^>]*title="(?<n>[^"]+)"' | get -o 0.n
-            | default ($chunk | parse -r '>(?<n>[^<>]*\.exe)<' | get -o 0.n | default '' | str trim)
-          )
-          { id: $id, name: $name }
+    step "2/4 Requesting download page"
+    let dl_url_resp = (
+      http post -f -t application/x-www-form-urlencoded
+        --headers { Cookie: (cookie-hdr $cookies) }
+        $"($PAGE_URL)/download_url"
+        { csrf_token: $csrf1 }
+    )
+    $cookies = (merge-cookies $cookies $dl_url_resp.headers.response)
+    let dl_page_url = ($dl_url_resp.body.url? | default '')
+    if ($dl_page_url | is-empty) {
+      error make { msg: $"No download page URL returned. Download manually from ($PAGE_URL)" }
+    }
+
+    step "3/4 Finding Naut.exe upload"
+    let dl_resp = (http get -f --headers { Cookie: (cookie-hdr $cookies) } $dl_page_url)
+    $cookies    = (merge-cookies $cookies $dl_resp.headers.response)
+    let csrf2   = (get-csrf $dl_resp.body)
+
+    let exe = (
+      $dl_resp.body
+      | split row -r '(?=<div[^>]*class="[^"]*\bupload\b)'
+      | each {|chunk|
+          let id = ($chunk | parse -r 'data-upload_id="(?<id>\d+)"' | get -o 0.id)
+          if $id == null { null } else {
+            let name = (
+              $chunk | parse -r 'class="name"[^>]*title="(?<n>[^"]+)"' | get -o 0.n
+              | default ($chunk | parse -r '>(?<n>[^<>]*\.exe)<' | get -o 0.n | default '' | str trim)
+            )
+            { id: $id, name: $name }
+          }
         }
-      }
-    | compact
-    | where name =~ '(?i)\.exe$'
-    | get -o 0
-  )
-  if $exe == null {
-    error make { msg: $"Could not find a .exe upload. Download manually from ($page_url)" }
-  }
+      | compact
+      | where name =~ '(?i)\.exe$'
+      | get -o 0
+    )
+    if $exe == null {
+      error make { msg: $"Could not find a .exe upload. Download manually from ($PAGE_URL)" }
+    }
 
-  print $"4. Downloading ($exe.name) \(id=($exe.id)\)..."
-  let file_resp = (
-    http post -f -t application/x-www-form-urlencoded
-      --headers { Cookie: (cookie-hdr $cookies), Referer: $dl_page_url }
-      $"($page_url)/file/($exe.id)?source=game_download"
-      { csrf_token: $csrf2 }
-  )
-  let cdn_url = ($file_resp.body.url? | default '')
-  if ($cdn_url | is-empty) {
-    error make { msg: $"No CDN URL returned. Download manually from ($page_url)" }
-  }
+    step $"4/4 Downloading ($exe.name) \(id=($exe.id)\)"
+    let file_resp = (
+      http post -f -t application/x-www-form-urlencoded
+        --headers { Cookie: (cookie-hdr $cookies), Referer: $dl_page_url }
+        $"($PAGE_URL)/file/($exe.id)?source=game_download"
+        { csrf_token: $csrf2 }
+    )
+    let cdn_url = ($file_resp.body.url? | default '')
+    if ($cdn_url | is-empty) {
+      error make { msg: $"No CDN URL returned. Download manually from ($PAGE_URL)" }
+    }
 
-  http get --raw $cdn_url | save -f $tmp_exe
+    http get --raw $cdn_url | save -f $p.tmp_exe
 
-  # Verify PE header (MZ) before replacing an existing install
-  if not (open --raw $tmp_exe | bytes starts-with 0x[4D 5A]) {
-    error make { msg: $"Downloaded file is not a valid Windows executable. Download manually from ($page_url)" }
-  }
+    # Verify PE header (MZ) before replacing an existing install
+    if not (open --raw $p.tmp_exe | bytes starts-with 0x[4D 5A]) {
+      error make { msg: $"Downloaded file is not a valid Windows executable. Download manually from ($PAGE_URL)" }
+    }
 
-  let action = if ($target_exe | path exists) { "Updated" } else { "Installed" }
-  mkdir $install_dir
-  mv -f $tmp_exe $target_exe
+    let verb = if $mode == "update" {
+      "Updated"
+    } else if ($p.target_exe | path exists) {
+      "Reinstalled"
+    } else {
+      "Installed"
+    }
 
-  mkdir ($shortcut_path | path dirname)
-  let ps_shortcut = '
+    mkdir $p.install_dir
+    mv -f $p.tmp_exe $p.target_exe
+
+    mkdir ($p.shortcut_path | path dirname)
+    let ps_shortcut = (
+      '
 $wsh = New-Object -ComObject WScript.Shell
 $s = $wsh.CreateShortcut("__SHORTCUT__")
 $s.TargetPath = "__TARGET__"
@@ -521,32 +619,95 @@ $s.IconLocation = "__TARGET__,0"
 $s.Description = "Naut Calculator"
 $s.Save()
 '
-  | str replace --all '__SHORTCUT__' $shortcut_path
-  | str replace --all '__TARGET__' $target_exe
-  | str replace --all '__DIR__' $install_dir
+      | str replace --all '__SHORTCUT__' $p.shortcut_path
+      | str replace --all '__TARGET__' $p.target_exe
+      | str replace --all '__DIR__' $p.install_dir
+    )
+    ^powershell -NoProfile -Command $ps_shortcut
 
-  ^powershell -NoProfile -Command $ps_shortcut
+    let size = (ls $p.target_exe | get 0.size | format filesize MiB)
+    print ""
+    ^gum log --level info $"($verb) Naut \(($size)\) at ($p.target_exe)"
+    ^gum log --level info $"Shortcut ready at ($p.shortcut_path)"
+  } finally {
+    if ($p.tmp_exe | path exists) { rm $p.tmp_exe }
+  }
+}
 
-  let size = (ls $target_exe | get 0.size | format filesize MiB)
-  print $"($action) Naut \(($size)\) at ($target_exe)"
-  print $"Shortcut ready at ($shortcut_path)"
-} finally {
-  if ($tmp_exe | path exists) { rm $tmp_exe }
+let p = (naut-paths)
+let installed = ($p.target_exe | path exists)
+let state = if $installed {
+  let size = (ls $p.target_exe | get 0.size | format filesize MiB)
+  $"($p.target_exe) \(($size)\)"
+} else {
+  "(not installed)"
+}
+
+^gum style --bold --border rounded --border-foreground 212 --padding "0 1" "Naut"
+print $"  state  : ($state)"
+print $"  source : ($PAGE_URL)"
+print ""
+
+let choices = if $installed {
+  [
+    "update  — download latest Naut.exe"
+    "install — reinstall Naut.exe & shortcut"
+    "quit"
+  ]
+} else {
+  [
+    "install — download Naut.exe & create shortcut"
+    "quit"
+  ]
+}
+
+let picked = ((try { ^gum choose --header "Naut — pick an action:" ...$choices } catch { "" }) | str trim)
+if ($picked | is-empty) { exit 0 }
+
+let action = ($picked | split row " " | first)
+
+match $action {
+  "install" | "update" => { naut-sync $action }
+  _ => {}
 }
 '''
 
-[tasks."winget:upgrade"]
-run = "winget upgrade --id Microsoft.AppInstaller --exact --accept-source-agreements --accept-package-agreements"
+[tasks.winget]
+interactive = true
+usage = '''
+arg "[action]" help="Action to run (skips TUI menu)"
+'''
+run = '''
+def step [label: string] {
+  print ""
+  ^gum style --bold --foreground 212 $"→ ($label)"
+}
 
-[tasks."clean:scoop"]
-run = [
-  "scoop cache rm '*'",
-  "scoop cleanup '*'",
-]
+def winget-upgrade [] {
+  step "Upgrading winget Microsoft.AppInstaller"
+  ^winget upgrade --id Microsoft.AppInstaller --exact --accept-source-agreements --accept-package-agreements
+}
 
-[tasks."clean:wslc"]
-run = [
-  "wslc container prune -f",
-  "wslc image prune -f",
-  "wslc network prune -f",
-]
+let requested = ($env.usage_action? | default "" | str trim)
+
+let action = if ($requested | is-empty) {
+  let choices = [
+    "upgrade — upgrade Microsoft.AppInstaller"
+    "quit"
+  ]
+  let picked = ((try { ^gum choose --header "winget — pick an action:" ...$choices } catch { "" }) | str trim)
+  if ($picked | is-empty) { exit 0 }
+  $picked | split row " " | first
+} else {
+  $requested
+}
+
+match $action {
+  "upgrade" => { winget-upgrade }
+  "quit" => {}
+  _ => {
+    ^gum log --level error $"Unknown action '($action)'. Available: upgrade"
+    exit 1
+  }
+}
+'''
