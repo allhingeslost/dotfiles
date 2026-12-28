@@ -41,17 +41,17 @@ let new_content = ($cleaned | to json --indent 2 | str trim --right) + "\n"
 
 let source_dir = (^chezmoi source-path | str trim)
 let repo_root = (^git -C $source_dir rev-parse --show-toplevel | str trim)
-let dest_file = ($repo_root | path join "configs" "visualstudio" "settings.json")
+let dest_file = ($repo_root | path join "configs" "windows" "visualstudio-settings.json")
 let old_content = if ($dest_file | path exists) { open --raw $dest_file } else { "" }
 
 if $new_content != $old_content {
     mkdir ($dest_file | path dirname)
     $new_content | save --force --raw $dest_file
-    print "Updated configs/visualstudio/settings.json."
+    print "Updated configs/windows/visualstudio-settings.json."
 
-    ^git -C $repo_root add -- "configs/visualstudio/settings.json"
-    let diff_res = (^git -C $repo_root diff --cached --quiet -- "configs/visualstudio/settings.json" | complete)
+    ^git -C $repo_root add -- "configs/windows/visualstudio-settings.json"
+    let diff_res = (^git -C $repo_root diff --cached --quiet -- "configs/windows/visualstudio-settings.json" | complete)
     if $diff_res.exit_code != 0 {
-        ^git -C $repo_root commit -m "Update Visual Studio settings" -- "configs/visualstudio/settings.json"
+        ^git -C $repo_root commit -m "Update Visual Studio settings" -- "configs/windows/visualstudio-settings.json"
     }
 }
