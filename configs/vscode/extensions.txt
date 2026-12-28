@@ -23,5 +23,6 @@ rust-lang.rust-analyzer
 streetsidesoftware.code-spell-checker
 svelte.svelte-vscode
 tamasfe.even-better-toml
+thenuprojectcontributors.vscode-nushell-lang
 vadimcn.vscode-lldb
 zhuangtongfa.material-theme
