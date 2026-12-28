@@ -22,7 +22,7 @@ if $list_res.exit_code != 0 {
 let installed = (
     $list_res.stdout
     | lines
-    | each { str trim | str downcase }
+    | each { str trim | str lowercase }
     | where { $in != "" }
     | uniq
 )
@@ -32,7 +32,7 @@ let desired = (
     | lines
     | each { str trim }
     | where { ($in != "") and (not ($in | str starts-with '#')) }
-    | each { str downcase }
+    | each { str lowercase }
     | uniq
 )
 
