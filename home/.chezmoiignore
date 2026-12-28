@@ -3,7 +3,7 @@ AppData
 Documents
 scoop
 .wslconfig
-.chezmoiscripts/*.ps1
+.chezmoiscripts/windows/**
 {{- end }}
 
 {{- if eq .chezmoi.os "windows" }}
