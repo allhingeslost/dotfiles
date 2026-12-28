@@ -90,19 +90,9 @@ const AGENTS = {
 let requested = ($env.usage_agent? | default "" | str trim)
 
 let chosen = if ($requested | is-empty) {
-  let w = ($AGENTS | columns | each { str length } | math max)
-  let choices = (
-    ($AGENTS | columns | each {|name|
-      let cmd_str = ($AGENTS | get $name | str join " ")
-      $"($name | fill -a left -w $w)  — ($cmd_str)"
-    })
-    | append "quit"
-  )
-  let picked = ((try { ^gum choose --header "Launch agent:" ...$choices } catch { "" }) | str trim)
-  if ($picked | is-empty) { "" } else {
-    let pick = ($picked | split row " " | first)
-    if $pick == "quit" { "" } else { $pick }
-  }
+  let choices = (($AGENTS | columns) | append "quit")
+  let pick = ((try { ^gum choose --header "Launch agent:" ...$choices } catch { "" }) | str trim)
+  if $pick == "quit" { "" } else { $pick }
 } else {
   $requested
 }
