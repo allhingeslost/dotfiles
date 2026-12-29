@@ -58,17 +58,35 @@ def cz-push [] {
 }
 
 def cz-sync-pull [] {
-  if (try { ^gum confirm "Pull latest changes from remote?"; true } catch { false }) {
+  let pulled = (try { ^gum confirm "Pull latest changes from remote?"; true } catch { false })
+  let source_dir = if $pulled { ^chezmoi source-path | str trim } else { "" }
+  let before_head = if $pulled {
+    let r = (^git -C $source_dir rev-parse HEAD | complete)
+    if $r.exit_code == 0 { $r.stdout | str trim } else { "" }
+  } else {
+    ""
+  }
+
+  if $pulled {
     cz-pull
   } else {
     print "Skipped pull — checking local diff."
   }
 
-  print ""
-  if (try { ^gum confirm --default=false "Re-init chezmoi config (chezmoi init)?"; true } catch { false }) {
-    cz-reinit
+  let remote_changed = if $pulled and ($before_head | is-not-empty) {
+    let r = (^git -C $source_dir rev-parse HEAD | complete)
+    ($r.exit_code == 0) and (($r.stdout | str trim) != $before_head)
   } else {
-    print "Skipped re-init."
+    false
+  }
+
+  if $remote_changed {
+    print ""
+    if (try { ^gum confirm --default=false "Remote changes found — re-init chezmoi config (chezmoi init)?"; true } catch { false }) {
+      cz-reinit
+    } else {
+      print "Skipped re-init."
+    }
   }
 
   let status = (^chezmoi status | complete)
