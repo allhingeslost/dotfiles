@@ -5,12 +5,10 @@
 .config/jj
 .bashrc
 .chezmoiscripts/linux/**
-.config/mise/scripts/linux/**
 {{- else }}
 AppData
 Documents
 scoop
 .wslconfig
 .chezmoiscripts/windows/**
-.config/mise/scripts/windows/**
 {{- end }}
