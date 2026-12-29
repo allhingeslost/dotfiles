@@ -73,6 +73,6 @@ zoxide = "latest"
 
 [task_config]
 includes = [
-  "{{ mise_config_dir }}/tasks/shared",
-  "{{ mise_config_dir }}/tasks/{{ os() }}",
+  "{{ mise_config_dir }}/scripts/shared",
+  "{{ mise_config_dir }}/scripts/{{ os() }}",
 ]
