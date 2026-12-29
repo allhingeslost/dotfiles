@@ -255,7 +255,7 @@ def action-fields [vcs: string, scope: string] {
     let choices = [$add_label ...(if ($fields | is-empty) { [] } else { [$unset_label] }) $back_label ...$display_rows]
 
     let picked = try {
-      $choices | str join "\n" | ^gum filter --header $"($vcs) ($scope) active fields  (type to filter • Enter to edit • Esc to back)"
+      $choices | str join "\n" | ^gum filter --header $"($vcs) ($scope) active fields  \(type to filter • Enter to edit • Esc to back\)"
     } catch {
       ""
     } | str trim
@@ -306,9 +306,9 @@ def action-fields [vcs: string, scope: string] {
     let entry = ($fields | get $idx)
 
     let hint = if ($vcs == "jj") and (not $entry.is_string) {
-      $"Edit TOML value for ($entry.key) (Esc to cancel)"
+      $"Edit TOML value for ($entry.key) \(Esc to cancel\)"
     } else {
-      $"Edit value for ($entry.key) (Esc to cancel)"
+      $"Edit value for ($entry.key) \(Esc to cancel\)"
     }
 
     let raw_new = (prompt-input $hint --value $entry.value --placeholder "new value")
