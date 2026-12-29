@@ -2,7 +2,7 @@
 windows_default_inline_shell_args = "powershell -NoProfile -Command"
 
 [bootstrap.hooks.pre-packages]
-run = 'powershell -NoProfile -ExecutionPolicy Bypass -File "{{ config_root }}/scripts/windows/bootstrap/hooks/pre-packages.ps1"'
+run = 'powershell -NoProfile -ExecutionPolicy Bypass -File "{{ mise_config_dir }}/bootstrap/windows/hooks/pre-packages.ps1"'
 
 [bootstrap.packages]
 "winget:Brave.Brave" = "latest"
