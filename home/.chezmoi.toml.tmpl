@@ -10,12 +10,3 @@ args = [
     {{ joinPath .chezmoi.workingTree "hooks/windows/re-add-pre.nu" | quote }}
 ]
 {{- end }}
-
-{{- if and (eq .chezmoi.os "linux") (lookPath "nu") }}
-[hooks.apply.post]
-command = "nu"
-args = [
-    "--no-config-file",
-    {{ joinPath .chezmoi.workingTree "hooks/linux/apply-post.nu" | quote }}
-]
-{{- end }}
