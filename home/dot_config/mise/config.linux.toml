@@ -42,7 +42,7 @@ run = 'make -C "$HOME/.local/src/ble.sh" install PREFIX="$HOME/.local"'
 hide = true
 shell = "nu -n -c"
 run = '''
-let files = (glob "{{ mise_config_dir }}/tasks/linux/**/*.nu")
+let files = (glob "{{ mise_config_dir }}/tasks/{linux,shared}/**/*.nu")
 if not ($files | is-empty) {
   ^chmod +x ...$files
   print $"chmod +x applied to ($files | length) file\(s\)."
