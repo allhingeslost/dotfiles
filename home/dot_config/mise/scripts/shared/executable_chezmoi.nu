@@ -64,6 +64,13 @@ def cz-sync-pull [] {
     print "Skipped pull — checking local diff."
   }
 
+  print ""
+  if (try { ^gum confirm --default=false "Re-init chezmoi config (chezmoi init)?"; true } catch { false }) {
+    cz-reinit
+  } else {
+    print "Skipped re-init."
+  }
+
   let status = (^chezmoi status | complete)
   if $status.exit_code == 0 and ($status.stdout | str trim | is-empty) {
     print ""
