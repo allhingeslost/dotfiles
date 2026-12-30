@@ -8,7 +8,6 @@ run = 'powershell -NoProfile -ExecutionPolicy Bypass -File "{{ mise_config_dir }
 "winget:Brave.Brave" = "latest"
 "winget:Google.Chrome.EXE" = "latest"
 "winget:Guru3D.RTSS" = "latest"
-"winget:JetBrains.Toolbox" = "latest"
 "winget:Microsoft.Coreutils" = "latest"
 "winget:Microsoft.DotNet.DesktopRuntime.8" = "latest"
 "winget:Microsoft.DotNet.Native.Runtime" = "latest"
