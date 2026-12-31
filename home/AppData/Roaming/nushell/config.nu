@@ -1,4 +1,5 @@
 $env.config.show_banner = false
+$env.config.shell_integration.osc2 = false
 
 let autoload = ($nu.data-dir | path join "vendor/autoload")
 mkdir $autoload
