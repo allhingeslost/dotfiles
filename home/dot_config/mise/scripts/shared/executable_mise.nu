@@ -14,22 +14,15 @@ def step [label: string] {
 def normalize-path [p: string] {
   let clean = ($p | str trim | str trim --right --char '\' | str trim --right --char '/')
   if $nu.os-info.name == 'windows' {
-    $clean | str replace --all '/' '\' | str downcase
+    $clean | str replace --all '/' '\' | str lowercase
   } else {
     $clean
   }
 }
 
 def mise-shims-dir [] {
-  let from_doctor = (try {
-    let out = (^mise doctor --json | complete)
-    if $out.exit_code == 0 {
-      $out.stdout | from json | get -o dirs.shims
-    } else { null }
-  } catch { null })
-
-  if not ($from_doctor | is-empty) {
-    return $from_doctor
+  if not ($env.MISE_SHIMS_DIR? | is-empty) {
+    return $env.MISE_SHIMS_DIR
   }
 
   let home = ('~' | path expand)
