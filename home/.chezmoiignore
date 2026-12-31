@@ -8,6 +8,7 @@
 {{- else }}
 AppData
 Documents
+Pictures
 scoop
 .wslconfig
 .chezmoiscripts/windows/**

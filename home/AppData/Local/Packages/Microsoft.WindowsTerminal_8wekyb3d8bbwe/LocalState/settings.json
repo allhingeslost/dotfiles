@@ -65,8 +65,25 @@
                 "cursorShape": "bar",
                 "guid": "{d48a7330-577e-58cf-804d-51c529f7d45d}",
                 "hidden": false,
-                "icon": "%USERPROFILE%\\Pictures\\Saved Pictures\\ubuntu-32x32.png",
+                "icon": "%USERPROFILE%\\Pictures\\Saved Pictures\\ubuntu.png",
                 "name": "Ubuntu"
+            },
+            {
+                "commandline": "nu.exe",
+                "cursorShape": "bar",
+                "guid": "{8f4d2c91-3b7e-4a12-9d55-6e2a1b4c8001}",
+                "hidden": false,
+                "icon": "%USERPROFILE%\\Pictures\\Saved Pictures\\nushell.png",
+                "name": "Nushell (Windows)",
+                "startingDirectory": "%USERPROFILE%"
+            },
+            {
+                "commandline": "wsl.exe -d Ubuntu --cd ~ -- bash -lc \"exec nu\"",
+                "cursorShape": "bar",
+                "guid": "{2a9e7b34-6c1f-4d88-8b21-9f3c5e7a2002}",
+                "hidden": false,
+                "icon": "%USERPROFILE%\\Pictures\\Saved Pictures\\nushell.png",
+                "name": "Nushell (Ubuntu)"
             },
             {
                 "commandline": "sudo \"%LOCALAPPDATA%\\Microsoft\\WindowsApps\\Microsoft.PowerShell_8wekyb3d8bbwe\\pwsh.exe\"",
