@@ -3,6 +3,7 @@
 .config/sublime-text
 .config/nvim
 .config/jj
+.config/nushell
 .bashrc
 .chezmoiscripts/linux/**
 {{- else }}
