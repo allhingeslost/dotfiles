@@ -1,7 +1,7 @@
 #!/usr/bin/env nu
-#MISE description="inspect or initialize mise shims PATH (Windows pwsh / Linux bash)"
+#MISE description="inspect or initialize mise shims path in windows or linux"
 #MISE interactive=true
-#MISE alias="mise-path"
+#MISE alias="mise"
 
 const START_MARKER = "# >>> mise shims init >>>"
 const END_MARKER = "# <<< mise shims init <<<"
