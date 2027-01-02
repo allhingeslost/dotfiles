@@ -7,3 +7,9 @@ show_whats_new = false
 
 [features]
 subagents = false
+
+[lsp]
+enabled = true
+poll_after_edit_ms = 5000
+max_diagnostics_per_file = 20
+include_warnings = false
