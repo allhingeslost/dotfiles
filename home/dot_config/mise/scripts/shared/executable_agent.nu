@@ -9,6 +9,7 @@ const AGENTS = {
   opencode:  ["opencode" "--standalone"]
   crush:     ["crush"]
   codewhale: ["codewhale"]
+  omp:       ["omp"]
 }
 
 let requested = ($env.usage_agent? | default "" | str trim)
