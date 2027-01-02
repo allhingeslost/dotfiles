@@ -6,6 +6,8 @@ theme:
   light: light
 update:
   auto: false
+startup:
+  checkUpdate: false
 setupVersion: 3
 
 lsp:
